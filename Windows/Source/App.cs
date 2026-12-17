@@ -12,9 +12,9 @@ using System.Windows.Threading;
 [assembly: AssemblyTitle("Repla")]
 [assembly: AssemblyProduct("Repla")]
 [assembly: AssemblyDescription("Repla Offline")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyFileVersion("2.1.0.0")]
 
 namespace Repla
 {
@@ -22,7 +22,7 @@ namespace Repla
     {
         public Window Window { get; private set; }
 
-        protected View(string resource) { Window = (Window)Read(resource); }
+        protected View(string resource) { Window = (Window)Read(resource); Window.SourceInitialized += delegate { Palette.Title(Window); }; }
 
         internal static Stream Resource(string file)
         {
@@ -83,6 +83,7 @@ namespace Repla
                 {
 
                     var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+                    Palette.Apply(false);
                     app.Resources.MergedDictionaries.Add((ResourceDictionary)View.Read("Theme.xaml"));
                     using (var client = new OfflineEngine())
                     {

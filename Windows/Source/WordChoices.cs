@@ -143,6 +143,7 @@ namespace Repla
                 var dialog = new Window { Owner = Window.GetWindow(editor), Title = "Замена", Content = panel,
                     Width = 370, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner };
+                dialog.SourceInitialized += delegate { Palette.Title(dialog); };
                 dialog.ContentRendered += delegate { box.Focus(); box.SelectAll(); };
                 ok.Click += delegate { dialog.DialogResult = true; };
                 if (dialog.ShowDialog() == true && enabled() && editor.Text == span.Text && box.Text.Trim().Length > 0)

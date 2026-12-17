@@ -47,6 +47,7 @@ namespace Repla
             this.store = store;
             this.engine = engine;
             options = store.Load();
+            Palette.Apply(options.DarkTheme);
             FitToScreen(Window);
             using (var stream = Resource("Repla.ico")) Window.Icon = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             source = C<TextBox>("SourceText");
@@ -69,7 +70,7 @@ namespace Repla
             {
                 typing.Stop();
                 if (liveQueued && (active == null || liveSource != null) && !prefsOpen && !closed)
-                    await Translate(false, false, IntPtr.Zero, null, true);
+                    await Translate(false, IntPtr.Zero, null, true);
             };
 
             source.TextChanged += delegate
@@ -95,7 +96,6 @@ namespace Repla
             sourceLanguage.SelectionChanged += ChoiceChanged;
             targetLanguage.SelectionChanged += ChoiceChanged;
             style.SelectionChanged += ChoiceChanged;
-            C<Button>("AlternativeButton").Click += async delegate { await Translate(true, false, IntPtr.Zero); };
             C<Button>("CopyButton").Click += async delegate { await Copy(); };
             C<Button>("ApplyButton").Click += async delegate { await PasteBack(); };
             C<Button>("PasteButton").Click += delegate { PasteSource(); };
@@ -147,12 +147,13 @@ namespace Repla
             {
                 if (previousClipboard.HasValue) return;
                 Raise();
-                await Translate(false, false, IntPtr.Zero);
+                await Translate(false, IntPtr.Zero);
                 return;
             }
-            await Translate(false, replace, other, previousClipboard);
+            await Translate(replace, other, previousClipboard);
         }
 
+        private int raiseNumber;
         public void Raise()
         {
             if (closed) return;
@@ -163,8 +164,23 @@ namespace Repla
             }
             if (!Window.IsVisible) Window.Show();
             if (Window.WindowState == WindowState.Minimized) Window.WindowState = WindowState.Normal;
-            Window.Activate();
+            // Windows can deny focus to a background process. Bring the window
+            // above ordinary windows regardless, then restore its usual Z-order.
+            int ticket = ++raiseNumber;
+            Window.Topmost = true;
             if (handle != IntPtr.Zero) DesktopInput.SetForegroundWindow(handle);
+            Window.Activate();
+            var release = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(280) };
+            release.Tick += delegate {
+                release.Stop();
+                if (ticket == raiseNumber && !closed) Window.Topmost = false;
+            };
+            release.Start();
+            Window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(delegate {
+                if (ticket != raiseNumber || closed) return;
+                if (Window.IsVisible && !Window.IsActive) Window.Activate();
+                if (Window.IsActive) source.Focus();
+            }));
         }
 
         internal void Exit() { quitting = true; Window.Close(); }
@@ -201,7 +217,7 @@ namespace Repla
             if (chord.ToString() == options.TranslateShortcut)
             {
                 e.Handled = true;
-                if (active == null) await Translate(false, false, IntPtr.Zero);
+                if (active == null) await Translate(false, IntPtr.Zero);
             }
             else if (chord.ToString() == options.CopyShortcut) { e.Handled = true; await Copy(); }
         }
@@ -353,8 +369,6 @@ namespace Repla
             C<TextBlock>("WordHint").Visibility = Visible(last != null && !busy);
             C<Button>("CopyButton").IsEnabled = last != null && !busy;
             C<Button>("CopyButton").ToolTip = options.CopyShortcut == "" ? "Копировать перевод" : options.CopyShortcut;
-            C<Button>("AlternativeButton").Visibility = Visible(last != null);
-            C<Button>("AlternativeButton").IsEnabled = !busy;
             C<Button>("ApplyButton").Visibility = Visible(origin != null && last != null);
             C<Button>("ApplyButton").IsEnabled = !busy;
             Label("ModelStatus", last == null ? "Локально   |   Argos" : last.Source.ToUpperInvariant() + " → " + last.Target.ToUpperInvariant() + "   |   Локально");
@@ -364,8 +378,7 @@ namespace Repla
         {
             Label("Status", text);
             C<TextBlock>("Status").ToolTip = null;
-            var brush = Brush(error ? "#A34E2E" : success ? "#24806B" : "#54768B");
-            C<TextBlock>("Status").Foreground = error ? brush : Brush("#333333");
+            C<TextBlock>("Status").SetResourceReference(TextBlock.ForegroundProperty, error ? "Fault" : "Muted");
         }
 
         private void Idle()
@@ -414,7 +427,7 @@ namespace Repla
                 "\nПолная обработка " + TimeLabel(finished - sent);
         }
 
-        internal async Task Translate(bool another, bool inline, IntPtr captureWindow, uint? previousClipboard = null, bool live = false)
+        internal async Task Translate(bool inline, IntPtr captureWindow, uint? previousClipboard = null, bool live = false)
         {
             if (closed || prefsOpen) return;
             if (captureWindow == IntPtr.Zero && String.IsNullOrWhiteSpace(source.Text)) { source.Focus(); return; }
@@ -430,20 +443,19 @@ namespace Repla
                     try { captured = await DesktopInput.Capture(captureWindow, work.Token, previousClipboard); }
                     finally { PauseInput(-1); }
                     work.Token.ThrowIfCancellationRequested();
+                    if (!inline) Raise();
                     updating = true;
                     try { source.Text = captured.Text; origin = captured; ClearResult(); }
                     finally { updating = false; }
-                    if (!inline) Raise();
                     Refresh();
                 }
-                string previous = another && last != null ? last.Text : null;
-                var input = CurrentInput(previous);
+                var input = CurrentInput();
                 if (live) liveSource = input.Message;
                 uint clipboardAtStart = DesktopInput.GetClipboardSequenceNumber();
-                // Ctrl+Enter and whole-message alternatives always request a fresh answer.
-                var answer = !another && (live || captureWindow != IntPtr.Zero) ? recent.Get(input) : null;
+                // Ctrl+Enter always requests a fresh answer.
+                var answer = (live || captureWindow != IntPtr.Zero) ? recent.Get(input) : null;
                 bool cached = answer != null;
-                if (!cached) Status(another ? "Подбираю другую формулировку…" : "Перевожу локально…");
+                if (!cached) Status("Перевожу локально…");
                 long first = -1;
                 Action<string> preview = null;
                 if (!inline) preview = delegate(string fragment)
@@ -479,7 +491,7 @@ namespace Repla
                 // Edits during copying must also cancel this completed snapshot.
                 liveSource = null;
                 last = answer;
-                if (!another && !cached) recent.Remember(input, answer);
+                if (!cached) recent.Remember(input, answer);
                 Label("SourceCaption", "ОРИГИНАЛ · " + Language.Display(answer.Source).ToUpperInvariant());
                 Label("TargetCaption", "ПЕРЕВОД · " + Language.Display(answer.Target).ToUpperInvariant());
                 bool mayCopy = options.AutoCopy && DesktopInput.GetClipboardSequenceNumber() == clipboardAtStart;
@@ -595,6 +607,7 @@ namespace Repla
             bool newTranslation = options.NoDashes != candidate.NoDashes || options.Model != candidate.Model ||
                 options.CustomRules != candidate.CustomRules || options.FastTranslation != candidate.FastTranslation;
             options = candidate;
+            Palette.Apply(options.DarkTheme);
             if (newTranslation) { recent.Clear(); ClearResult(); }
             Refresh(); Status("Настройки сохранены.", false, true);
             return "";

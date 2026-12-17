@@ -1,34 +1,34 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="Repla Offline" Width="954" Height="578" MinWidth="685" MinHeight="495" WindowStartupLocation="CenterScreen">
- <Grid Background="#EFEFEF">
+ <Grid Background="{DynamicResource Panel}">
   <Grid.RowDefinitions><RowDefinition Height="39"/><RowDefinition Height="47"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="26"/></Grid.RowDefinitions>
   <DockPanel LastChildFill="False" Margin="6,3">
    <Button x:Name="SettingsButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Настройки"/>
    <Button x:Name="ContextButton" Style="{StaticResource Quiet}"><StackPanel Orientation="Horizontal"><TextBlock x:Name="ContextLabel"/><TextBlock x:Name="ContextArrow" FontFamily="Segoe MDL2 Assets" Margin="7,2,0,0" Text="&#xE76C;"/></StackPanel></Button>
-   <Border BorderBrush="#AAA" BorderThickness="1,0,0,0" Margin="7,5,12,5"/>
+   <Border BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Margin="7,5,12,5"/>
    <TextBlock Text="Стиль" VerticalAlignment="Center" Margin="0,0,8,0"/>
    <ComboBox x:Name="StyleChoice" Width="151" AutomationProperties.Name="Стиль"/>
   </DockPanel>
-  <Border Grid.Row="1" Background="#FAFAFA" BorderBrush="#A1A1A1" BorderThickness="0,1">
+  <Border Grid.Row="1" Background="{DynamicResource Band}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1">
    <Grid Margin="7,5"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="46"/><ColumnDefinition/></Grid.ColumnDefinitions>
     <ComboBox x:Name="SourceChoice" Margin="0,0,8,0" AutomationProperties.Name="Оригинал"/>
     <Button Grid.Column="1" x:Name="SwapButton" Content="⇄" FontFamily="Segoe UI Symbol" FontSize="20" Padding="0" ToolTip="Поменять языки местами"/>
     <ComboBox Grid.Column="2" x:Name="TargetChoice" Margin="8,0,0,0" AutomationProperties.Name="Перевод"/>
    </Grid>
   </Border>
-  <Grid Grid.Row="2" Background="White">
+  <Grid Grid.Row="2" Background="{DynamicResource Paper}">
    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="1"/><ColumnDefinition/></Grid.ColumnDefinitions>
-   <Border Grid.Column="1" Background="#929292"/>
+   <Border Grid.Column="1" Background="{DynamicResource Line}"/>
    <Grid Margin="14,13,5,6">
     <TextBox x:Name="SourceText" Style="{StaticResource Editor}" MaxLength="24000" AutomationProperties.Name="Исходный текст"/>
-    <TextBlock x:Name="SourceHint" IsHitTestVisible="False" Text="Введите текст" Foreground="#808080" FontSize="19"/>
+    <TextBlock x:Name="SourceHint" IsHitTestVisible="False" Text="Введите текст" Foreground="{DynamicResource Hint}" FontSize="19"/>
    </Grid>
    <Grid Grid.Column="2" Margin="14,13,5,6">
     <TextBox x:Name="ResultText" Style="{StaticResource Editor}" IsReadOnly="True" IsInactiveSelectionHighlightEnabled="True" AutomationProperties.Name="Перевод"/>
-    <TextBlock x:Name="ResultHint" IsHitTestVisible="False" Foreground="#808080" FontSize="19"/>
+    <TextBlock x:Name="ResultHint" IsHitTestVisible="False" Foreground="{DynamicResource Hint}" FontSize="19"/>
    </Grid>
   </Grid>
-  <Border Grid.Row="3" BorderBrush="#AAA" BorderThickness="0,1,0,0">
+  <Border Grid.Row="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
    <Grid Margin="6,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
     <DockPanel LastChildFill="False">
      <Button x:Name="PasteButton" Content="Вставить" Padding="9,3"/>
@@ -37,7 +37,6 @@
     </DockPanel>
     <WrapPanel Grid.Column="1" Margin="6,0,0,0">
      <Button x:Name="CopyButton" Content="Копировать" Padding="8,3"/>
-     <Button x:Name="AlternativeButton" Content="Ещё вариант" Padding="8,3" Margin="4,0"/>
      <Button x:Name="ApplyButton" Content="Заменить" Padding="8,3" ToolTip="Заменить выделение"/>
      <TextBlock x:Name="WordHint" Text="Щелчок по слову для замены" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="5,0"/>
     </WrapPanel>
@@ -47,7 +46,7 @@
    <Button DockPanel.Dock="Right" x:Name="ClearContext" Content="Очистить" Margin="5,0,0,0"/>
    <TextBox x:Name="Conversation" Padding="5" Height="62" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MaxLength="8000" ToolTip="Слова из переписки помогают выбрать близкий вариант перевода."/>
   </DockPanel>
-  <Border Grid.Row="5" BorderThickness="0,1,0,0" BorderBrush="#B5B5B5" Background="#E5E5E5" Padding="8,0">
+  <Border Grid.Row="5" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Footer}" Padding="8,0">
    <DockPanel>
     <TextBlock DockPanel.Dock="Right" x:Name="ModelStatus" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
     <TextBlock x:Name="SourceCaption" Visibility="Collapsed"/><TextBlock x:Name="TargetCaption" Visibility="Collapsed"/>

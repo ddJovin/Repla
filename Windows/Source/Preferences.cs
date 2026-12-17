@@ -26,6 +26,7 @@ namespace Repla
             Window.Icon = owner.Icon;
             FitToScreen(Window);
             C<TextBox>("CustomRules").Text = current.CustomRules;
+            C<ComboBox>("ThemeChoice").SelectedIndex = current.DarkTheme ? 1 : 0;
             C<CheckBox>("Dashes").IsChecked = current.NoDashes;
             C<CheckBox>("FastTranslation").IsChecked = current.FastTranslation;
             C<CheckBox>("AutoCopy").IsChecked = current.AutoCopy;
@@ -89,7 +90,7 @@ namespace Repla
         {
             var label = C<TextBlock>("Feedback");
             label.Text = text;
-            label.Foreground = Brush(error ? "#96442A" : "#296453");
+            label.Foreground = Brush(error ? (edit.DarkTheme ? "#FFA08B" : "#96442A") : (edit.DarkTheme ? "#89D9AD" : "#296453"));
         }
 
         private void Save()
@@ -105,6 +106,7 @@ namespace Repla
             }
 
             edit.CustomRules = C<TextBox>("CustomRules").Text.Trim();
+            edit.DarkTheme = C<ComboBox>("ThemeChoice").SelectedIndex == 1;
             edit.NoDashes = On("Dashes");
             edit.FastTranslation = On("FastTranslation");
             edit.AutoCopy = On("AutoCopy");

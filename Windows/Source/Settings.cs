@@ -11,6 +11,7 @@ namespace Repla
         public string Model { get; set; }
         public string CustomRules { get; set; }
         public int Style { get; set; }
+        public bool DarkTheme { get; set; }
         public bool NoDashes { get; set; }
         public bool FastTranslation { get; set; }
         public bool AutoCopy { get; set; }

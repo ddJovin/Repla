@@ -44,7 +44,7 @@ namespace Repla
         private readonly Func<WordSpan, CancellationToken, Task<string[]>> load;
         private readonly Action<WordSpan, string> replace;
         private readonly Dictionary<string, string[]> cache = new Dictionary<string, string[]>();
-        private ContextMenu menu;
+        private Popup menu;
         private CancellationTokenSource request;
         private Point down;
         private bool clicked;
@@ -55,14 +55,28 @@ namespace Repla
             this.enabled = enabled;
             this.load = load;
             this.replace = replace;
+            editor.LostKeyboardFocus += delegate { Close(); };
+            editor.PreviewMouseWheel += delegate { Close(); };
+            editor.Loaded += delegate {
+                var window = Window.GetWindow(editor);
+                if (window == null) return;
+                window.Deactivated += delegate { Close(); };
+                window.LocationChanged += delegate { Close(); };
+                window.SizeChanged += delegate { Close(); };
+            };
             editor.PreviewMouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e)
             {
+                Close();
                 clicked = e.ClickCount == 1 && Keyboard.Modifiers == ModifierKeys.None && enabled();
                 down = e.GetPosition(editor);
             };
             editor.AddHandler(UIElement.MouseLeftButtonUpEvent, new MouseButtonEventHandler(Released), true);
             editor.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
             {
+                if (menu != null) {
+                    Close();
+                    if (e.Key == Key.Escape) { e.Handled = true; return; }
+                }
                 var key = e.Key == Key.System ? e.SystemKey : e.Key;
                 if (key != Key.Down || Keyboard.Modifiers != ModifierKeys.Alt || !enabled()) return;
                 int index = editor.CaretIndex;
@@ -110,11 +124,11 @@ namespace Repla
             if (old != null) old.IsOpen = false;
         }
 
-        private static MenuItem Item(string title, bool available)
+        private static Button Item(string title, bool available)
         {
-            var item = new MenuItem { Header = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, MaxWidth = 315 },
-                IsEnabled = available, Focusable = available };
-            item.SetResourceReference(FrameworkElement.StyleProperty, "WordChoiceItem");
+            var item = new Button { Content = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, MaxWidth = 315 },
+                IsEnabled = available, Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(10,4,10,4), MinHeight = 28, BorderThickness = new Thickness(0) };
             return item;
         }
 
@@ -124,16 +138,19 @@ namespace Repla
             if (!enabled() || editor.Text != span.Text) return;
             var rect = editor.GetRectFromCharacterIndex(anchor);
             if (rect.IsEmpty) return;
-            editor.Select(span.Start, span.Length);
-            var popup = new ContextMenu { PlacementTarget = editor, Placement = PlacementMode.Bottom,
+            var items = new StackPanel();
+            var frame = new Border { Child = items, BorderThickness = new Thickness(1), Padding = new Thickness(2) };
+            frame.SetResourceReference(Border.BackgroundProperty, "Paper");
+            frame.SetResourceReference(Border.BorderBrushProperty, "Line");
+            var popup = new Popup { StaysOpen = true, Focusable = false, Child = frame, PlacementTarget = editor, Placement = PlacementMode.Bottom,
                 PlacementRectangle = new Rect(rect.Left, rect.Top, 1, rect.Height), VerticalOffset = 4,
                 MinWidth = 190, MaxWidth = 350 };
-            popup.SetResourceReference(FrameworkElement.StyleProperty, "WordChoiceMenu");
+
             menu = popup;
             var title = Item("Варианты для «" + span.Word + "»", false);
             title.FontWeight = FontWeights.SemiBold;
-            popup.Items.Add(title);
-            popup.Items.Add(Item("Подбираю варианты…", false));
+            items.Children.Add(title);
+            items.Children.Add(Item("Подбираю варианты…", false));
             var custom = Item("Ввести свой вариант…", true);
             custom.Click += delegate {
                 popup.IsOpen = false;
@@ -149,7 +166,7 @@ namespace Repla
                 if (dialog.ShowDialog() == true && enabled() && editor.Text == span.Text && box.Text.Trim().Length > 0)
                     replace(span, box.Text.Trim());
             };
-            popup.Items.Add(custom);
+            items.Children.Add(custom);
             var token = new CancellationTokenSource();
             request = token;
             popup.Closed += delegate
@@ -167,28 +184,28 @@ namespace Repla
                     if (token.IsCancellationRequested || menu != popup || editor.Text != span.Text || !enabled()) return;
                     cache[cacheKey] = options;
                 }
-                popup.Items.RemoveAt(1);
-                if (options.Length == 0) popup.Items.Add(Item("Подходящих замен не нашлось", false));
+                items.Children.RemoveAt(1);
+                if (options.Length == 0) items.Children.Add(Item("Подходящих замен не нашлось", false));
                 foreach (string word in options)
                 {
                     var choice = Item(word, true);
                     choice.Click += delegate
                     {
-                        if (enabled() && editor.Text == span.Text) replace(span, word);
                         popup.IsOpen = false;
+                        if (enabled() && editor.Text == span.Text) replace(span, word);
                     };
-                    popup.Items.Add(choice);
+                    items.Children.Add(choice);
                 }
             }
             catch (Exception e)
             {
                 if (!token.IsCancellationRequested && menu == popup)
                 {
-                    popup.Items.RemoveAt(1);
-                    popup.Items.Add(Item(OfflineEngine.Explain(e), false));
+                    items.Children.RemoveAt(1);
+                    items.Children.Add(Item(OfflineEngine.Explain(e), false));
                     var retry = Item("Повторить", true);
                     retry.Click += delegate { editor.Dispatcher.BeginInvoke(new Action(delegate { Open(span, anchor); })); };
-                    popup.Items.Add(retry);
+                    items.Children.Add(retry);
                 }
             }
             finally

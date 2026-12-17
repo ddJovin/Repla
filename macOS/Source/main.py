@@ -44,13 +44,27 @@ def show_error(message):
     alert=A.NSAlert.new();alert.setMessageText_(message);alert.runModal()
 class ResultView(A.NSTextView):
     def mouseDown_(self,event):
+        delegate.dismissWords()
         super().mouseDown_(event)
+        if event.clickCount()!=1:return
         p=self.convertPoint_fromView_(event.locationInWindow(),None)
         if p.y>self.layoutManager().usedRectForTextContainer_(self.textContainer()).size.height+14:return
         r=self.selectedRange()
         loc=r.location if r.length else self.characterIndexForInsertionAtPoint_(p)
         span=c.pick(str(self.string()),loc,r.length)
         if span:delegate.suggest(span,p)
+    def keyDown_(self,event):
+        if delegate.wordPanel and event.keyCode()==53:
+            delegate.dismissWords();return
+        delegate.dismissWords()
+        super().keyDown_(event)
+    def scrollWheel_(self,event):
+        delegate.dismissWords()
+        super().scrollWheel_(event)
+    def resignFirstResponder(self):
+        delegate.dismissWords()
+        return super().resignFirstResponder()
+
 def editor(parent,kind=A.NSTextView):
     scroll=A.NSScrollView.alloc().initWithFrame_(R(0,0,320,220))
     scroll.setHasVerticalScroller_(True);scroll.setAutohidesScrollers_(True)
@@ -63,8 +77,8 @@ def editor(parent,kind=A.NSTextView):
     view.textContainer().setWidthTracksTextView_(True)
     view.setRichText_(False);view.setAllowsUndo_(True);view.setAutomaticDashSubstitutionEnabled_(False)
     view.setFont_(A.NSFont.systemFontOfSize_(19));view.setTextContainerInset_((9,13))
-    view.setEditable_(kind is A.NSTextView);view.setSelectable_(True)
-    if kind is A.NSTextView:view.setDelegate_(delegate)
+    view.setEditable_(True);view.setSelectable_(True)
+    view.setDelegate_(delegate)
     scroll.setDocumentView_(view);parent.addSubview_(scroll)
     return view,scroll
 class ReplaDelegate(NSObject):
@@ -77,6 +91,7 @@ class ReplaDelegate(NSObject):
             app.terminate_(None)
     @objc.python_method
     def start(self):
+        self.wordPanel=None;self.settingResult=False
         self.p=c.prefs();self.ver=0;self.word=0;self.last=None;self.origin=None;self.busy=False;self.autoStart=None
         self.cache=c.Recent();self.taps=c.Gesture();self.contextOn=False;self.pending=None
         self.pool=ThreadPoolExecutor(max_workers=1)
@@ -101,7 +116,10 @@ class ReplaDelegate(NSObject):
         self.leftLang=popup(["Автоопределение (RU / EN)"]+languages,ix(self.p["src"]),"change:")
         self.rightLang=popup(["Авто · EN / RU"]+languages,ix(self.p["dst"]),"change:")
         self.swapBtn=button("⇄","swap:")
-        self.pasteBtn=button("Вставить","pasteSource:");self.clearBtn=button("Очистить","clearSource:")
+        self.pasteBtn=button("Вставить","pasteSource:");self.clearBtn=button("×","clearSource:")
+        self.clearBtn.setBordered_(False);self.clearBtn.setFont_(A.NSFont.systemFontOfSize_(23))
+        self.clearBtn.setToolTip_("Очистить текст");self.clearBtn.setAccessibilityLabel_("Очистить текст")
+        self.input.setTextContainerInset_((34,13))
         self.copyBtn=button("Копировать","copyResult:");self.replaceBtn=button("Заменить выделение","replaceBack:")
         self.status=field("Локально   |   ⌘+C+C");self.count=field("0 / 24 000");self.hint=field("Нажмите на слово для замены")
         for v in [self.ctx,self.opts,self.styleLabel,self.style,self.leftLang,self.rightLang,self.swapBtn,self.pasteBtn,self.clearBtn,self.copyBtn,self.replaceBtn,self.status,self.count,self.hint]:parent.addSubview_(v)
@@ -126,9 +144,11 @@ class ReplaDelegate(NSObject):
         for v,x,t,width,height in [(self.ctx,9,h-36,110,28),(self.styleLabel,135,h-32,54,22),(self.style,184,h-36,166,28),(self.opts,w-126,h-36,118,28),
             (self.leftLang,6,h-73,m-32,30),(self.swapBtn,m-22,h-72,44,28),(self.rightLang,m+26,h-73,w-m-32,30),
             (self.left,0,y,m,h-y-78),(self.right,m-1,y,w-m+1,h-y-78),(self.bottom,8,66,w-16,72),
-            (self.pasteBtn,9,32,97,28),(self.clearBtn,110,32,95,28),(self.count,m-115,35,110,22),(self.copyBtn,m+9,32,115,28),
+            (self.pasteBtn,9,32,97,28),(self.clearBtn,m-44,h-117,28,28),(self.count,m-115,35,110,22),(self.copyBtn,m+9,32,115,28),
             (self.replaceBtn,m+130,32,188,28),(self.hint,m+132,35,w-m-140,22),(self.status,12,5,w-24,21)]:v.setFrame_(R(x,t,width,height))
-    def windowDidResize_(self,n):self.layout()
+    def windowDidResize_(self,n):self.dismissWords();self.layout()
+    def windowDidResignKey_(self,n):self.dismissWords()
+    def windowWillClose_(self,n):self.dismissWords()
     def closeWindow_(self,s):self.win.orderOut_(None)
     def reopen_(self,n):self.present()
     def applicationShouldHandleReopen_hasVisibleWindows_(self,a,v):self.present();return True
@@ -149,10 +169,35 @@ class ReplaDelegate(NSObject):
         self.leftLang.selectItemAtIndex_(self.codes.index(b)+1);self.rightLang.selectItemAtIndex_(self.codes.index(a)+1)
         if self.last:self.input.setString_(self.last)
         self.origin=None;self.change_(s)
+    @objc.python_method
+    def display(self,value):
+        self.settingResult=True
+        try:
+            self.output.setString_(value)
+            manager=self.output.undoManager()
+            if manager:manager.removeAllActionsWithTarget_(self.output)
+        finally:self.settingResult=False
     def textDidChange_(self,n):
+        if self.settingResult:return
+        if n.object()==self.output:
+            self.dismissWords()
+            self.ver+=1;self.autoStart=None
+            self.last=str(self.output.string())
+            if not self.last.strip():self.last=None
+            self.ready(bool(self.last))
+            self.status.setStringValue_("Перевод изменён" if self.last else "Перевод очищен")
+            if self.last and self.p["copy"]:
+                loop.callLater(.45,self.copyEdited,self.ver,PB().changeCount())
+            return
         if n.object()==self.input:self.origin=None
         self.schedule(.15 if self.p["fast"] else .3)
-    def clearSource_(self,s):self.insert("")
+    @objc.python_method
+    def copyEdited(self,v,seq):
+        if v==self.ver and self.last and self.p["copy"] and self.win.isKeyWindow() and PB().changeCount()==seq:
+            copy(self.last);self.status.setStringValue_("Изменённый перевод скопирован")
+    def clearSource_(self,s):
+        self.insert("")
+        self.win.makeFirstResponder_(self.input)
     def pasteSource_(self,s):self.insert(clipboard())
     def copyResult_(self,s):
         if self.last:copy(self.last);self.status.setStringValue_("Скопировано")
@@ -165,14 +210,15 @@ class ReplaDelegate(NSObject):
         return dict(message=str(self.input.string()),context=str(self.context.string())[:8000],**{k:self.p[k] for k in ("src","dst","style","fast","rules","dashes")})
     @objc.python_method
     def ready(self,on):
+        self.clearBtn.setHidden_(not (self.input.string() or self.output.string()))
         self.copyBtn.setEnabled_(on)
         self.replaceBtn.setHidden_(not(on and self.origin))
         self.hint.setHidden_(not on or bool(self.origin))
     @objc.python_method
     def schedule(self,delay,force=False,inline=False):
-        self.ver+=1;v=self.ver;self.word+=1;self.last=None;self.ready(False)
+        self.ver+=1;v=self.ver;self.dismissWords();self.last=None
         text=str(self.input.string());self.count.setStringValue_(f"{len(text)} / 24 000")
-        self.output.setString_("")
+        self.display("");self.ready(False)
         if not text.strip() or len(text)>24000:
             self.status.setStringValue_("До 24 000 символов" if text.strip() else "Локально");return
         self.status.setStringValue_("Перевожу локально…")
@@ -190,7 +236,7 @@ class ReplaDelegate(NSObject):
             if not value:
                 if inline:self.present()
                 self.status.setStringValue_("Ошибка перевода. Проверьте установку моделей.");return
-            self.last=value;self.cache.put(q,value);self.output.setString_(value);self.ready(True)
+            self.last=value;self.cache.put(q,value);self.display(value);self.ready(True)
             a,b=engine.direction(q)
             timing="Из памяти" if hit else f"{time.monotonic()-start:.2f} с"
             self.status.setStringValue_(f"Локально   |   {a.upper()} → {b.upper()}   |   {timing}")
@@ -198,7 +244,7 @@ class ReplaDelegate(NSObject):
             if inline:self.replaceBack_(None)
         if hit:done(hit);return
         def preview(value):
-            if self.ver==v:self.output.setString_(value)
+            if self.ver==v:self.display(value)
         def task():
             if v!=self.ver:return
             try:value=c.render(q,lambda:v!=self.ver,lambda x:loop.callAfter(preview,x))
@@ -207,22 +253,43 @@ class ReplaDelegate(NSObject):
         self.pool.submit(task)
 
     @objc.python_method
+    def dismissWords(self):
+        self.word+=1
+        if self.wordPanel:
+            panel=self.wordPanel;self.wordPanel=None
+            self.win.removeChildWindow_(panel)
+            panel.orderOut_(None)
+    @objc.python_method
     def suggest(self,span,point):
         if not self.last or self.busy:return
         i,j=span;old=self.last
         self.word+=1;k=self.word
-        self.output.setSelectedRange_(NSMakeRange(c.units(old[:i]),c.units(old[i:j])))
+        caret=self.output.selectedRange()
         q=self.query();q.update(selected=old[i:j],before=old[:i],after=old[j:])
         self.status.setStringValue_("Подбираю замены…")
         def menu(values):
-            if self.word!=k or self.last!=old or not self.win.isKeyWindow():return
+            if self.word!=k or self.last!=old or not self.win.isKeyWindow() or self.output.selectedRange()!=caret or self.win.firstResponder()!=self.output:return
             self.status.setStringValue_("Выберите замену")
             self.selection=(i,j,old,k,values)
-            m=A.NSMenu.new()
-            for n,t in enumerate(values):item(m,t,"choose:","",self).setTag_(n)
-            if values:m.addItem_(A.NSMenuItem.separatorItem())
-            item(m,"Ввести свой вариант…","choose:","",self).setTag_(-1)
-            m.popUpMenuPositioningItem_atLocation_inView_(None,point,self.output)
+            # Nonactivating panel keeps typing and selection in the text view.
+            rows=list(enumerate(values))+[(-1,"Ввести свой вариант…")]
+            w,h=258,30*len(rows)+4
+            anchor=self.win.convertPointToScreen_(self.output.convertPoint_toView_(point,None))
+            screen=self.win.screen() or A.NSScreen.mainScreen()
+            frame=screen.visibleFrame()
+            x=max(frame.origin.x,min(anchor.x,frame.origin.x+frame.size.width-w))
+            y=anchor.y-h-16
+            if y<frame.origin.y:y=anchor.y+18
+            panel=A.NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(R(x,y,w,h),1<<7,A.NSBackingStoreBuffered,False)
+            panel.setReleasedWhenClosed_(False);panel.setHasShadow_(True);panel.setBecomesKeyOnlyIfNeeded_(True)
+            for row,(tag,title) in enumerate(rows):
+                btn=button(title,"choose:");btn.setTag_(tag)
+                btn.setRefusesFirstResponder_(True);btn.setBordered_(False)
+                btn.setAlignment_(A.NSTextAlignmentLeft);btn.setToolTip_(title)
+                put(panel.contentView(),btn,9,h-32-30*row,w-18,29)
+            self.wordPanel=panel
+            self.win.addChildWindow_ordered_(panel,A.NSWindowAbove)
+            panel.orderFront_(None)
         def work():
             try:values=engine.choices(q,*engine.direction(q))
             except Exception:values=[]
@@ -230,17 +297,19 @@ class ReplaDelegate(NSObject):
         self.pool.submit(work)
     def choose_(self,s):
         i,j,old,k,values=self.selection
-        if s.tag()<0:
+        if self.word!=k or self.last!=old:return
+        tag=s.tag()
+        self.dismissWords()
+        if tag<0:
             a=A.NSAlert.new();a.setMessageText_("Заменить выделение")
             text=A.NSTextField.alloc().initWithFrame_(R(0,0,290,26));text.setStringValue_(old[i:j]);a.setAccessoryView_(text)
             a.addButtonWithTitle_("Заменить");a.addButtonWithTitle_("Отмена");a.window().setInitialFirstResponder_(text)
             if a.runModal()!=1000:return
             new=str(text.stringValue()).strip()
-        else:new=values[s.tag()]
-        if not new or self.word!=k or self.last!=old:return
-        self.last=old[:i]+c.clean(new,self.p["dashes"])+old[j:]
-        self.output.setString_(self.last);self.status.setStringValue_("Слово заменено")
-        if self.p["copy"]:copy(self.last)
+        else:new=values[tag]
+        if not new or self.last!=old:return
+        self.win.makeFirstResponder_(self.output)
+        self.output.insertText_replacementRange_(c.clean(new,self.p["dashes"]),NSMakeRange(c.units(old[:i]),c.units(old[i:j])))
     @objc.python_method
     def hotkey(self,e):
         if e.isARepeat() or self.busy:return
@@ -278,7 +347,7 @@ class ReplaDelegate(NSObject):
         loop.callLater(.18 if s is not None else .01,perform,self.ver,self.last)
     def settings_(self,s):
         if self.busy:return
-        self.busy=True
+        self.dismissWords();self.busy=True
         try:self.options()
         finally:self.busy=False
     @objc.python_method

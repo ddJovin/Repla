@@ -29,6 +29,8 @@ namespace Repla
         private readonly WordPicker words;
         private readonly RecentTranslations recent = new RecentTranslations();
         private bool liveQueued, pasting;
+        private bool settingOutput, manual;
+        private CancellationTokenSource copyEdit;
         private long firstEdit, latestEdit, liveDue;
         private string liveSource, shownFor;
         private Settings options;
@@ -73,6 +75,7 @@ namespace Repla
                     await Translate(false, IntPtr.Zero, null, true);
             };
 
+            output.TextChanged += delegate { if (!settingOutput) OutputEdited(); };
             source.TextChanged += delegate
             {
                 if (!updating) { origin = null; Changed(true, pasting); }
@@ -99,7 +102,11 @@ namespace Repla
             C<Button>("CopyButton").Click += async delegate { await Copy(); };
             C<Button>("ApplyButton").Click += async delegate { await PasteBack(); };
             C<Button>("PasteButton").Click += delegate { PasteSource(); };
-            C<Button>("ClearButton").Click += delegate { source.Clear(); source.Focus(); };
+            C<Button>("ClearButton").Click += delegate {
+                if (source.Text.Length == 0) Changed(true);
+                else source.Clear();
+                source.Focus();
+            };
             C<Button>("ClearContext").Click += delegate { context.Clear(); context.Focus(); };
             C<Button>("ContextButton").Click += delegate { ToggleContext(); };
             C<Button>("SwapButton").Click += delegate { Swap(); };
@@ -109,7 +116,7 @@ namespace Repla
             Window.Closing += Closing;
             Window.Closed += delegate
             {
-                closed = true; StopQueued(); Cancel(); words.Reset(); recent.Clear();
+                closed = true; StopCopyEdit(); StopQueued(); Cancel(); words.Reset(); recent.Clear();
                 if (keys != null) keys.Dispose();
                 if (tray != null) { tray.Visible = false; tray.Dispose(); }
                 if (trayIcon != null) trayIcon.Dispose();
@@ -293,8 +300,67 @@ namespace Repla
                 Message = source.Text, Context = context.Text, Options = options.Copy(), Previous = previous };
         }
 
+        private void SetOutput(string value)
+        {
+            StopCopyEdit();
+            manual = false;
+            if (value == output.Text) return;
+            settingOutput = true;
+            try {
+                output.IsUndoEnabled = false;
+                output.Text = value;
+            }
+            finally { output.IsUndoEnabled = true; settingOutput = false; }
+        }
+
+        private void StopCopyEdit()
+        {
+            if (copyEdit != null) { copyEdit.Cancel(); copyEdit = null; }
+        }
+
+        private async void OutputEdited()
+        {
+            if (closed) return;
+            string value = output.Text;
+            var prior = last;
+            last = null; // Cancel must not restore the previous translation over the typed edit.
+            StopCopyEdit(); StopQueued(); Cancel(); words.Reset();
+            manual = true;
+            shownFor = source.Text;
+            if (!String.IsNullOrWhiteSpace(value)) {
+                if (prior == null) {
+                    var from = (Language)sourceLanguage.SelectedItem;
+                    var to = (Language)targetLanguage.SelectedItem;
+                    if (from == Language.Detect) {
+                        int ru = source.Text.Count(ch => ch >= 'А' && ch <= 'я' || ch == 'ё' || ch == 'Ё');
+                        int en = source.Text.Count(ch => ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z');
+                        from = Language.Get(ru >= en ? "ru" : "en");
+                    }
+                    if (to == Language.Pair) to = Language.Get(from.Id.StartsWith("en") ? "ru" : "en");
+                    prior = new TranslationResult { Source = from.Id, Target = to.Id };
+                }
+                last = new TranslationResult { Source = prior.Source, Target = prior.Target, Text = value };
+            }
+            Refresh();
+            Status(last == null ? "Перевод очищен" : "Перевод изменён");
+            if (last == null || !options.AutoCopy) return;
+            uint sequence = DesktopInput.GetClipboardSequenceNumber();
+            var job = new CancellationTokenSource();
+            copyEdit = job;
+            try {
+                await Task.Delay(450, job.Token);
+                if (job != copyEdit || closed || !options.AutoCopy || !Window.IsActive ||
+                    sequence != DesktopInput.GetClipboardSequenceNumber() || output.Text != value) return;
+                await ClipboardBackup.Write(value, job.Token);
+                if (job == copyEdit) Status("Изменённый перевод скопирован.", false, true);
+            }
+            catch (Exception e) { if (!job.IsCancellationRequested) Status(OfflineEngine.Explain(e), true); }
+            finally { if (copyEdit == job) copyEdit = null; job.Dispose(); }
+        }
+
         private void Changed(bool sourceEdit, bool paste = false)
         {
+            StopCopyEdit(); manual = false;
             words.Reset();
             string value = source.Text;
             bool empty = String.IsNullOrWhiteSpace(value);
@@ -312,7 +378,7 @@ namespace Repla
                 {
                     Cancel();
                     shownFor = value;
-                    output.Text = hit.Text;
+                    SetOutput(hit.Text);
                 }
                 Status("Обновляю перевод…");
                 QueueLive(paste && options.FastTranslation, sourceEdit);
@@ -349,7 +415,7 @@ namespace Repla
 
         private void ClearResult()
         {
-            last = null; shownFor = null; output.Text = "";
+            last = null; shownFor = null; SetOutput("");
             Label("SourceCaption", "ОРИГИНАЛ");
             Label("TargetCaption", "ПЕРЕВОД");
         }
@@ -364,7 +430,7 @@ namespace Repla
             Label("ResultHint", busy || liveQueued ? "Перевожу…" : "Здесь появится перевод");
             Label("CharCount", source.Text.Length.ToString("#,0", CultureInfo.GetCultureInfo("ru-RU")) + " / 24 000");
             Label("ContextLabel", String.IsNullOrWhiteSpace(context.Text) ? "Контекст переписки" : "Контекст добавлен");
-            C<Button>("ClearButton").Visibility = Visible(source.Text.Length > 0);
+            C<Button>("ClearButton").Visibility = Visible(source.Text.Length > 0 || output.Text.Length > 0);
             C<Button>("ClearContext").Visibility = Visible(context.Text.Length > 0);
             C<TextBlock>("WordHint").Visibility = Visible(last != null && !busy);
             C<Button>("CopyButton").IsEnabled = last != null && !busy;
@@ -393,13 +459,13 @@ namespace Repla
             if (old != null)
             {
                 old.Cancel();
-                if (last != null && output.Text != last.Text) output.Text = last.Text;
+                if (last != null && output.Text != last.Text) SetOutput(last.Text);
             }
         }
 
         private CancellationTokenSource Start()
         {
-            StopQueued(); Cancel(); words.Reset();
+            StopCopyEdit(); StopQueued(); Cancel(); words.Reset();
             active = new CancellationTokenSource(); Refresh();
             return active;
         }
@@ -471,7 +537,7 @@ namespace Repla
                             Status("Перевожу…");
                         }
                         shownFor = input.Message;
-                        output.Text = fragment;
+                        SetOutput(fragment);
                         C<TextBlock>("ResultHint").Visibility = Visible(fragment.Length == 0);
                     }));
                 };
@@ -482,7 +548,7 @@ namespace Repla
                 long finished = clock.ElapsedMilliseconds;
                 if (first < 0) first = finished;
                 shownFor = input.Message;
-                output.Text = answer.Text;
+                SetOutput(answer.Text);
                 if (live && source.Text != input.Message)
                 {
                     Status("Обновляю перевод…");
@@ -518,7 +584,7 @@ namespace Repla
                 {
                     streamFinished = true;
                     if (last == null) ClearResult();
-                    else if (output.Text != last.Text) output.Text = last.Text;
+                    else if (output.Text != last.Text) SetOutput(last.Text);
                     if (captureWindow != IntPtr.Zero || inline) Raise();
                     Status(OfflineEngine.Explain(e), true);
                 }
@@ -532,20 +598,13 @@ namespace Repla
             return engine.Alternatives(input, last, span, token);
         }
 
-        private async void ApplyWord(WordSpan span, string replacement)
+        private void ApplyWord(WordSpan span, string replacement)
         {
             if (last == null || active != null || output.Text != span.Text) return;
-            var work = Start();
-            try
-            {
-                last.Text = span.With(replacement);
-                output.Text = last.Text;
-                output.Select(span.Start, replacement.Length);
-                if (options.AutoCopy) await ClipboardBackup.Write(last.Text, work.Token);
-                if (!work.IsCancellationRequested) Status(options.AutoCopy ? "Слово заменено. Перевод скопирован." : "Слово заменено.", false, true);
-            }
-            catch (Exception e) { if (!work.IsCancellationRequested) Status(OfflineEngine.Explain(e), true); }
-            finally { End(work); }
+            output.Focus();
+            output.Select(span.Start, span.Length);
+            output.SelectedText = replacement;
+            output.CaretIndex = span.Start + replacement.Length;
         }
 
         private async Task PasteBack()
@@ -573,8 +632,8 @@ namespace Repla
         private void ShowPreferences(bool focusKey)
         {
             if (prefsOpen || closed) return;
-            StopQueued(); Cancel(); words.Reset(); Refresh();
-            if (last == null) ClearResult();
+            StopCopyEdit(); StopQueued(); Cancel(); words.Reset(); Refresh();
+            if (last == null && !manual) ClearResult();
             prefsOpen = true;
             if (keys != null) keys.SuspendBindings();
             PauseInput(0);
@@ -585,7 +644,7 @@ namespace Repla
                 string issue = keys == null ? "" : keys.Apply(options, false);
                 PauseInput(0);
                 if (issue != "") Status(issue, true);
-                if (last == null) QueueLive(true);
+                if (last == null && !manual) QueueLive(true);
                 Refresh();
             }
         }
@@ -608,7 +667,7 @@ namespace Repla
                 options.CustomRules != candidate.CustomRules || options.FastTranslation != candidate.FastTranslation;
             options = candidate;
             Palette.Apply(options.DarkTheme);
-            if (newTranslation) { recent.Clear(); ClearResult(); }
+            if (newTranslation) { recent.Clear(); if (!manual) ClearResult(); }
             Refresh(); Status("Настройки сохранены.", false, true);
             return "";
         }

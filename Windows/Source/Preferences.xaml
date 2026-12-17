@@ -1,0 +1,80 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Настройки · Repla" Width="615" Height="592" MinWidth="485" MinHeight="414" WindowStartupLocation="CenterOwner" Background="White" ShowInTaskbar="False">
+  <Window.Resources>
+    <Style TargetType="TabItem"><Setter Property="Padding" Value="11,8"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
+        <Border x:Name="Underline" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="{TemplateBinding Padding}" Margin="0,0,7,0" Background="Transparent">
+          <ContentPresenter x:Name="HeaderLabel" ContentSource="Header" RecognizesAccessKey="True" TextElement.Foreground="{StaticResource Muted}"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Underline" Property="BorderBrush" Value="#155681"/><Setter TargetName="HeaderLabel" Property="TextElement.Foreground" Value="#124E78"/><Setter TargetName="HeaderLabel" Property="TextElement.FontWeight" Value="SemiBold"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Underline" Property="Background" Value="#EFF4F7"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TabControl"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabControl">
+      <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+        <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"><TabPanel IsItemsHost="True" Margin="19,0,9,0" KeyboardNavigation.TabIndex="1"/></Border>
+        <ContentPresenter Grid.Row="1" ContentSource="SelectedContent" Margin="0,0,0,0"/>
+      </Grid></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Help" TargetType="TextBlock" BasedOn="{StaticResource MutedText}"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,5,0,10"/></Style>
+    <Style x:Key="KeyButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="MinWidth" Value="126"/><Setter Property="Margin" Value="6,3,0,3"/><Setter Property="Padding" Value="8,5"/></Style>
+  </Window.Resources>
+  <Grid Background="White"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <TextBlock Text="Настройки" FontSize="26" FontWeight="SemiBold" Margin="24,16,24,10"/>
+    <TabControl Grid.Row="1" x:Name="Tabs">
+      <TabItem Header="Подключение">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24,20">
+          <DockPanel><Button x:Name="GetKey" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Получить ключ ↗" Foreground="{StaticResource Accent}" Padding="4,2" MinHeight="22"/>
+            <TextBlock Text="Ключ OpenAI API" Style="{StaticResource FieldLabel}"/></DockPanel>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="8,7">
+              <PasswordBox x:Name="Secret" BorderThickness="0" Background="Transparent" MaxLength="512" AutomationProperties.Name="Ключ OpenAI API"/>
+            </Border>
+            <Button x:Name="RemoveKey" Grid.Column="1" Content="Очистить" Margin="8,0,0,0" Style="{StaticResource Quiet}"/>
+          </Grid>
+          <TextBlock Style="{StaticResource Help}" Text="Windows шифрует ключ для вашей учётной записи. Приложение обращается напрямую к OpenAI."/>
+          <TextBlock Text="Модель перевода" Style="{StaticResource FieldLabel}" Margin="0,15,0,6"/>
+          <ComboBox x:Name="ModelChoices" AutomationProperties.Name="Модель перевода"/>
+          <TextBox x:Name="CustomModel" Margin="0,7,0,0" AutomationProperties.Name="Идентификатор модели" MaxLength="160" Visibility="Collapsed"/>
+          <TextBlock Style="{StaticResource Help}" Text="Для своей модели укажите её API ID. Нужна поддержка Responses API и структурированных ответов."/>
+          <Button x:Name="TestModel" Content="Проверить ключ и модель" HorizontalAlignment="Left" Margin="0,5,0,3"/>
+          <TextBlock Style="{StaticResource Help}" Text="Проверка запрашивает доступ к модели. При переводе OpenAI учитывает расход токенов на вашем API-аккаунте."/>
+        </StackPanel></ScrollViewer>
+      </TabItem>
+      <TabItem Header="Перевод">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24,15">
+          <CheckBox x:Name="FastTranslation" Content="Быстрый перевод"/>
+          <TextBlock Style="{StaticResource Help}" Margin="28,0,0,5" Text="Начинать перевод раньше и отключать дополнительное обдумывание у поддерживаемых моделей. Выбранная модель сохраняется."/>
+          <CheckBox x:Name="Dashes" Content="Убирать длинные и короткие тире"/>
+          <TextBlock Style="{StaticResource Help}" Margin="28,0,0,5" Text="Модель перестраивает фразу. Repla проверяет результат и сохраняет дефисы в словах вроде well-known."/>
+          <CheckBox x:Name="AutoCopy" Content="Копировать готовый перевод автоматически"/>
+          <CheckBox x:Name="TrayOption" Content="При закрытии оставлять приложение в трее"/>
+          <TextBlock Text="Постоянные правила перевода" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+          <TextBlock Style="{StaticResource Help}" Margin="0,0,0,7" Text="Например, «Пиши со строчной буквы, сохраняй мои эмодзи». Правила действуют вместе с выбранным стилем."/>
+          <TextBox x:Name="CustomRules" AcceptsReturn="True" TextWrapping="Wrap" Height="75" MaxLength="6000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Постоянные правила перевода"/>
+        </StackPanel></ScrollViewer>
+      </TabItem>
+      <TabItem Header="Клавиши">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24,15">
+          <CheckBox x:Name="DoubleCopy" Content="Переводить выделение по двойному Ctrl+C"/>
+          <TextBlock Style="{StaticResource Help}" Margin="28,0,0,10" Text="Удерживайте Ctrl и быстро нажмите C дважды. Одиночное Ctrl+C копирует текст как обычно."/>
+          <TextBlock Text="В любом приложении" Style="{StaticResource FieldLabel}"/>
+          <DockPanel><Button x:Name="OpenKey" DockPanel.Dock="Right" Style="{StaticResource KeyButton}"/><TextBlock Text="Открыть перевод выделенного текста" VerticalAlignment="Center"/></DockPanel>
+          <DockPanel><Button x:Name="ReplaceKey" DockPanel.Dock="Right" Style="{StaticResource KeyButton}"/><TextBlock Text="Заменить выделение переводом" VerticalAlignment="Center"/></DockPanel>
+          <TextBlock Text="В окне Repla" Style="{StaticResource FieldLabel}" Margin="0,10,0,4"/>
+          <DockPanel><Button x:Name="TranslateKey" DockPanel.Dock="Right" Style="{StaticResource KeyButton}"/><TextBlock Text="Повторить перевод сразу" VerticalAlignment="Center"/></DockPanel>
+          <DockPanel><Button x:Name="CopyKey" DockPanel.Dock="Right" Style="{StaticResource KeyButton}"/><TextBlock Text="Скопировать перевод" VerticalAlignment="Center"/></DockPanel>
+          <TextBlock Style="{StaticResource Help}" Text="Нажмите кнопку и введите сочетание. Esc отменяет запись, Backspace отключает сочетание."/>
+        </StackPanel></ScrollViewer>
+      </TabItem>
+    </TabControl>
+    <Border Grid.Row="2" Background="#F4F7F9" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="18,10">
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock x:Name="Feedback" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+        <Button Grid.Column="1" x:Name="CancelPrefs" Content="Отмена" Margin="0,0,7,0" IsCancel="True"/>
+        <Button Grid.Column="2" x:Name="SavePrefs" Style="{StaticResource Primary}" Content="Сохранить"/>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

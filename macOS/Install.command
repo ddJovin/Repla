@@ -1,10 +1,14 @@
 #!/bin/zsh
 set -eu
 cd "$(dirname "$0")"
-src="$PWD/Source"
+bundle="$PWD/Repla Offline.app"
+src="$bundle/Contents/Resources/Source"
 root="$HOME/Library/Application Support/Repla Offline"
 mkdir -p "$root" "$HOME/Applications"
 cd "$root"
+if [[ -x env/bin/python && -f models/ru_en/model/model.bin && -f models/en_ru/model/model.bin ]] && env/bin/python -c 'import AppKit, ApplicationServices, ctranslate2, sentencepiece, numpy, certifi'; then
+ echo 'Использую установленные компоненты Repla.'
+else
 echo '1/4  Установка локального окружения Repla'
 case "$(uname -m)" in
 arm64)
@@ -23,22 +27,18 @@ export UV_PYTHON_INSTALL_DIR="$root/python"
 if [[ ! -x env/bin/python ]]; then
  ./uv venv --managed-python --python 3.11 env
 fi
-./uv pip install --python env/bin/python --only-binary :all: 'numpy==1.26.4' 'setuptools==75.8.0' 'PyYAML==6.0.2' 'sentencepiece==0.2.1' 'ctranslate2==4.6.0' 'pyobjc-framework-Cocoa==11.1' 'pyobjc-framework-ApplicationServices==11.1' 'pyinstaller==6.16.0' certifi
+./uv pip install --python env/bin/python --only-binary :all: 'numpy==1.26.4' 'setuptools==75.8.0' 'PyYAML==6.0.2' 'sentencepiece==0.2.1' 'ctranslate2==4.6.0' 'pyobjc-framework-Cocoa==11.1' 'pyobjc-framework-ApplicationServices==11.1' certifi
+fi
 mkdir -p Source
 cp "$src"/*.py "$src/links.json" Source/
 echo '2/4  Установка русской и английской моделей'
 env/bin/python -u Source/setup_models.py
 echo '3/4  Проверка моделей и интерфейса'
-env/bin/python Source/main.py --check
-echo '4/4  Сборка приложения'
-build="$(mktemp -d "$root/build.XXXXXXXX")"
-if env/bin/python -m PyInstaller --log-level WARN --noconfirm --onedir --windowed --name 'Repla Offline' --osx-bundle-identifier org.repla.offline --distpath "$build/dist" --workpath "$build/tmp" --specpath "$build" --collect-all ctranslate2 --collect-all sentencepiece --collect-submodules ApplicationServices --collect-submodules AppKit --collect-submodules Foundation "$root/Source/main.py" && "$build/dist/Repla Offline.app/Contents/MacOS/Repla Offline" --check; then
- dest="$HOME/Applications/Repla Offline.app"
- if [[ -e "$dest" ]]; then dest="$HOME/Applications/Repla Offline $(date +%Y%m%d-%H%M%S).app"; fi
- ditto "$build/dist/Repla Offline.app" "$dest"
- echo "Готово. $dest"
- open "$dest"
-else
- echo 'Сборка .app не удалась. Используйте Start.command для запуска.'
- exec env/bin/python Source/main.py
-fi
+"$bundle/Contents/MacOS/Repla" --check
+echo '4/4  Установка приложения'
+dest="$HOME/Applications/Repla Offline.app"
+if [[ -e "$dest" ]]; then dest="$HOME/Applications/Repla Offline 2.2.3 $(date +%Y%m%d-%H%M%S).app"; fi
+/usr/bin/ditto "$bundle" "$dest"
+echo "Готово. $dest"
+/usr/bin/open -R "$dest"
+/usr/bin/open "$dest"

@@ -4,17 +4,17 @@
 
 ## Последние версии
 
-[Windows 2.2.2](releases/Repla-Offline-2.2.2-Windows.zip) · [macOS 2.2.2](releases/Repla-Offline-2.2.2-macOS.zip)
+[Windows 2.2.2](releases/Repla-Offline-2.2.2-Windows.zip) · [macOS 2.2.3](releases/Repla-Offline-2.2.3-macOS.zip)
 
 **Windows**. Распакуйте архив и запустите Install.cmd. Подробности обновления в [инструкции](Windows/README.txt).
 
-**macOS**. Распакуйте архив и запустите Install.command. Подробнее в [инструкции](macOS/README.txt).
+**macOS**. Если переводчик уже запускался через Start.command, закройте его через ⌘Q и перенесите Repla Offline.app в «Программы». На новом Mac один раз запустите Install.command. Приложение без подписи Apple. Подробнее в [инструкции](macOS/README.txt).
 
 ## Что нового
 
-2.2.2 · Замена знаков препинания
+2.2.3 · Запуск из «Программ» и Dock
 
-Щелчок по знаку открывает варианты замены и удаления. Можно заменить точку на вопросительный знак и редактировать сочетания знаков.
+В архив включено готовое приложение Repla Offline.app. Если раньше работал Start.command, перенесите приложение в «Программы». Движок, модели и настройки сохраняются. Для первого запуска на новом Mac нужен Install.command.
 
 [История выпусков и ссылки на скачивание](CHANGELOG.md)
 

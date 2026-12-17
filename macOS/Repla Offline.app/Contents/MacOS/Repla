@@ -1,0 +1,13 @@
+#!/bin/zsh
+set -eu
+umask 077
+resources="$(cd "$(dirname "$0")/../Resources" && pwd -P)"
+root="$HOME/Library/Application Support/Repla Offline"
+if [[ ! -x "$root/env/bin/python" || ! -f "$root/models/ru_en/model/model.bin" || ! -f "$root/models/en_ru/model/model.bin" ]]; then
+    /usr/bin/osascript -e 'display alert "Repla Offline" message "Не найдены компоненты перевода. Запустите Install.command из распакованного архива один раз."'
+    exit 1
+fi
+cd "$root"
+unset PYTHONHOME PYTHONPATH
+export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+exec "$root/env/bin/python" "$resources/Source/main.py" "$@" >>"$root/launch.log" 2>&1

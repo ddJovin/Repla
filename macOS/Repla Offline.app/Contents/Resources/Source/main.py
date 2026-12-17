@@ -411,7 +411,18 @@ if __name__=="__main__":
     else:
         for a,b,msg in [("ru","en","Как у тебя дела?"),("en","ru","How are you?")]:
             if not engine.translate(msg,a,b)[0].strip():sys.exit(1)
+    try:
+        from Foundation import NSProcessInfo
+        NSProcessInfo.processInfo().setProcessName_("Repla Offline")
+    except Exception:
+        pass
     app=A.NSApplication.sharedApplication()
+    try:
+        from pathlib import Path
+        icon=A.NSImage.alloc().initWithContentsOfFile_(str(Path(__file__).resolve().parents[1]/"Repla.icns"))
+        if icon:app.setApplicationIconImage_(icon)
+    except Exception:
+        pass
     app.setActivationPolicy_(A.NSApplicationActivationPolicyRegular)
     delegate=ReplaDelegate.alloc().init()
     app.setDelegate_(delegate)

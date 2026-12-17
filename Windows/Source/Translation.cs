@@ -53,10 +53,6 @@ namespace Repla
         }
     }
 
-    internal static class TranslationStyle
-    {
-        public static readonly string[] Names = { "Обычный", "Разговорный", "На «вы»", "Со строчной" };
-    }
 
     internal static class Punctuation
     {

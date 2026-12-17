@@ -28,15 +28,18 @@
           <DockPanel Margin="0,0,0,8"><TextBlock Foreground="{DynamicResource Ink}" Text="Тема" VerticalAlignment="Center" Margin="0,0,14,0"/>
             <ComboBox x:Name="ThemeChoice" AutomationProperties.Name="Тема"><ComboBoxItem Content="Светлая"/><ComboBoxItem Content="Тёмная"/></ComboBox>
           </DockPanel>
+          <DockPanel Margin="0,0,0,8"><TextBlock Foreground="{DynamicResource Ink}" Text="Оформление" VerticalAlignment="Center" Margin="0,0,14,0"/>
+            <ComboBox x:Name="Appearance" AutomationProperties.Name="Оформление"><ComboBoxItem Content="Классическое"/><ComboBoxItem Content="Современное"/></ComboBox>
+          </DockPanel>
           <CheckBox x:Name="FastTranslation" Content="Быстрый перевод"/>
           <TextBlock Style="{StaticResource Help}" Margin="28,0,0,5" Text="Короткая пауза при наборе и меньше вариантов при поиске перевода."/>
           <CheckBox x:Name="Dashes" Content="Убирать длинные и короткие тире"/>
           <TextBlock Style="{StaticResource Help}" Margin="28,0,0,5" Text="Дефисы в словах вроде well-known сохраняются."/>
           <CheckBox x:Name="AutoCopy" Content="Копировать готовый перевод автоматически"/>
           <CheckBox x:Name="TrayOption" Content="При закрытии оставлять приложение в трее"/>
-          <TextBlock Text="Словарь замен" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
-          <TextBlock Style="{StaticResource Help}" Margin="0,0,0,7" Text="Одна замена на строку в готовом переводе. Например, hello = hey."/>
-          <TextBox x:Name="CustomRules" AcceptsReturn="True" TextWrapping="Wrap" Height="75" MaxLength="6000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Словарь замен"/>
+          <TextBlock Text="Словарь исходных фраз" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+          <TextBlock Style="{StaticResource Help}" Margin="0,0,0,7" Text="До перевода, по одной паре на строку. Например, Ммм = Mmm."/>
+          <TextBox x:Name="CustomRules" AcceptsReturn="True" TextWrapping="Wrap" Height="75" MaxLength="6000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Словарь исходных фраз"/>
         </StackPanel></ScrollViewer>
       </TabItem>
       <TabItem Header="Клавиши">

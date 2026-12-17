@@ -5,9 +5,7 @@
   <DockPanel LastChildFill="False" Margin="6,3">
    <Button x:Name="SettingsButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Настройки"/>
    <Button x:Name="ContextButton" Style="{StaticResource Quiet}"><StackPanel Orientation="Horizontal"><TextBlock x:Name="ContextLabel"/><TextBlock x:Name="ContextArrow" FontFamily="Segoe MDL2 Assets" Margin="7,2,0,0" Text="&#xE76C;"/></StackPanel></Button>
-   <Border BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Margin="7,5,12,5"/>
-   <TextBlock Foreground="{DynamicResource Ink}" Text="Стиль" VerticalAlignment="Center" Margin="0,0,8,0"/>
-   <ComboBox x:Name="StyleChoice" Width="151" AutomationProperties.Name="Стиль"/>
+   <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Проверить обновления" ToolTip="Repla 2.3.0"/>
   </DockPanel>
   <Border Grid.Row="1" Background="{DynamicResource Band}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1">
    <Grid Margin="7,5"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="46"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -16,7 +14,8 @@
     <ComboBox Grid.Column="2" x:Name="TargetChoice" Margin="8,0,0,0" AutomationProperties.Name="Перевод"/>
    </Grid>
   </Border>
-  <Grid Grid.Row="2" Background="{DynamicResource Paper}">
+  <Border Grid.Row="2" CornerRadius="{DynamicResource Radius}" Margin="{DynamicResource PageInset}" Background="{DynamicResource Paper}">
+  <Grid>
    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="1"/><ColumnDefinition/></Grid.ColumnDefinitions>
    <Border Grid.Column="1" Background="{DynamicResource Line}"/>
    <Grid Margin="14,13,5,6">
@@ -30,7 +29,7 @@
     <TextBox x:Name="ResultText" Style="{StaticResource Editor}" IsReadOnly="False" AcceptsReturn="True" IsInactiveSelectionHighlightEnabled="True" AutomationProperties.Name="Перевод"/>
     <TextBlock x:Name="ResultHint" IsHitTestVisible="False" Foreground="{DynamicResource Hint}" FontSize="19"/>
    </Grid>
-  </Grid>
+  </Grid></Border>
   <Border Grid.Row="3" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
    <Grid Margin="6,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
     <DockPanel LastChildFill="False">

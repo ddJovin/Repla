@@ -118,8 +118,7 @@ class ReplaDelegate(NSObject):
         self.input,self.left=editor(parent);self.output,self.right=editor(parent,ResultView)
         self.context,self.bottom=editor(parent);self.context.setFont_(A.NSFont.systemFontOfSize_(14))
         self.ctx=button("Контекст","toggle:");self.opts=button("Настройки","settings:")
-        self.style=popup(["Обычный","Разговорный","На «вы»","Со строчной"],self.p["style"],"change:")
-        self.styleLabel=field("Стиль")
+        self.updates=button("Проверить обновления","updates:")
         languages=[c.LANG[k] for k in self.codes]
         def ix(k):return self.codes.index(k)+1 if k in self.codes else 0
         self.leftLang=popup(["Автоопределение (RU / EN)"]+languages,ix(self.p["src"]),"change:")
@@ -131,8 +130,8 @@ class ReplaDelegate(NSObject):
         self.input.setTextContainerInset_((34,13))
         self.copyBtn=button("Копировать","copyResult:");self.replaceBtn=button("Заменить выделение","replaceBack:")
         self.status=field("Локально   |   ⌘+C+C");self.count=field("0 / 24 000");self.hint=field("Нажмите на слово или знак")
-        for v in [self.ctx,self.opts,self.styleLabel,self.style,self.leftLang,self.rightLang,self.swapBtn,self.pasteBtn,self.clearBtn,self.copyBtn,self.replaceBtn,self.status,self.count,self.hint]:parent.addSubview_(v)
-        self.ready(False);self.layout();w.center();w.setDelegate_(self)
+        for v in [self.ctx,self.opts,self.updates,self.leftLang,self.rightLang,self.swapBtn,self.pasteBtn,self.clearBtn,self.copyBtn,self.replaceBtn,self.status,self.count,self.hint]:parent.addSubview_(v)
+        self.theme();self.ready(False);self.layout();w.center();w.setDelegate_(self)
         if "--check" in sys.argv:
             assert self.output is not None
             os._exit(0)
@@ -145,14 +144,29 @@ class ReplaDelegate(NSObject):
     @objc.python_method
     def theme(self):
         app.setAppearance_(A.NSAppearance.appearanceNamed_(A.NSAppearanceNameDarkAqua if self.p["dark"] else A.NSAppearanceNameAqua))
+        if not hasattr(self,"updates"):return
+        modern=self.p.get("modern",False)
+        for btn in (self.ctx,self.opts,self.updates,self.swapBtn,self.pasteBtn,self.copyBtn,self.replaceBtn):
+            btn.setBezelStyle_(1 if modern else 10)
+        for pane in (self.left,self.right,self.bottom):
+            pane.setBorderType_(0 if modern else A.NSLineBorder)
+            pane.setWantsLayer_(True)
+            pane.layer().setCornerRadius_(12 if modern else 0)
+            pane.layer().setMasksToBounds_(True)
+        font=A.NSFont.systemFontOfSize_(19)
+        if modern:
+            font=A.NSFont.fontWithName_size_("Avenir Next",19) or font
+        for view in (self.input,self.output):view.setFont_(font)
+        self.layout()
     @objc.python_method
     def layout(self):
         size=self.win.contentView().bounds().size;w,h=int(size.width),int(size.height);m=w//2
         y=67+(78 if self.contextOn else 0)
+        gap=8 if self.p.get("modern",False) else 0
         self.bottom.setHidden_(not self.contextOn)
-        for v,x,t,width,height in [(self.ctx,9,h-36,110,28),(self.styleLabel,135,h-32,54,22),(self.style,184,h-36,166,28),(self.opts,w-126,h-36,118,28),
+        for v,x,t,width,height in [(self.ctx,9,h-36,110,28),(self.updates,w-334,h-36,200,28),(self.opts,w-126,h-36,118,28),
             (self.leftLang,6,h-73,m-32,30),(self.swapBtn,m-22,h-72,44,28),(self.rightLang,m+26,h-73,w-m-32,30),
-            (self.left,0,y,m,h-y-78),(self.right,m-1,y,w-m+1,h-y-78),(self.bottom,8,66,w-16,72),
+            (self.left,gap,y,m-gap-gap//2,h-y-78),(self.right,m-1+gap//2,y,w-m+1-gap-gap//2,h-y-78),(self.bottom,8,66,w-16,72),
             (self.pasteBtn,9,32,97,28),(self.clearBtn,m-44,h-117,28,28),(self.count,m-115,35,110,22),(self.copyBtn,m+9,32,115,28),
             (self.replaceBtn,m+130,32,188,28),(self.hint,m+132,35,w-m-140,22),(self.status,12,5,w-24,21)]:v.setFrame_(R(x,t,width,height))
     def windowDidResize_(self,n):self.dismissWords();self.layout()
@@ -171,7 +185,7 @@ class ReplaDelegate(NSObject):
         self.contextOn=not self.contextOn;self.layout()
         self.win.makeFirstResponder_(self.context if self.contextOn else self.input)
     def change_(self,s):
-        self.p.update(src=(["auto"]+self.codes)[self.leftLang.indexOfSelectedItem()],dst=(["pair"]+self.codes)[self.rightLang.indexOfSelectedItem()],style=self.style.indexOfSelectedItem())
+        self.p.update(src=(["auto"]+self.codes)[self.leftLang.indexOfSelectedItem()],dst=(["pair"]+self.codes)[self.rightLang.indexOfSelectedItem()],style=1)
         c.save(self.p);self.schedule(0)
     def swap_(self,s):
         a,b=engine.direction(self.query())
@@ -364,6 +378,30 @@ class ReplaDelegate(NSObject):
             except Exception:pass
             self.present();self.status.setStringValue_("Выделение изменилось или поле не поддерживает замену. Скопируйте перевод.")
         loop.callLater(.18 if s is not None else .01,perform,self.ver,self.last)
+    def updates_(self,s):
+        import subprocess,threading
+        from pathlib import Path
+        s.setEnabled_(False);s.setTitle_("Проверяю…")
+        def done(proc,state):
+            s.setEnabled_(True);s.setTitle_("Проверить обновления")
+            if state.startswith("READY "):
+                alert=A.NSAlert.new()
+                alert.setMessageText_("Установить Repla "+state[6:]+"?")
+                alert.setInformativeText_("Приложение перезапустится. Текст в окне не сохранится.")
+                alert.addButtonWithTitle_("Установить");alert.addButtonWithTitle_("Отмена")
+                ok=alert.runModal()==1000
+                proc.stdin.write("YES\n" if ok else "NO\n");proc.stdin.close()
+                if ok:app.terminate_(None)
+            elif state=="CURRENT":show_error("Установлена последняя версия 2.3.0.")
+            else:self.status.setStringValue_("Не удалось проверить обновления.")
+        def run():
+            try:
+                proc=subprocess.Popen([sys.executable,"-I","-u",str(Path(__file__).with_name("update.py")),str(os.getpid())],
+                                      stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+                loop.callAfter(done,proc,proc.stdout.readline().strip())
+                proc.wait()
+            except Exception:loop.callAfter(done,None,"")
+        threading.Thread(target=run,daemon=True).start()
     def settings_(self,s):
         if self.busy:return
         self.dismissWords();self.busy=True
@@ -372,7 +410,9 @@ class ReplaDelegate(NSObject):
     @objc.python_method
     def options(self):
         alert=A.NSAlert.new();alert.setMessageText_("Настройки Repla")
-        panel=A.NSView.alloc().initWithFrame_(R(0,0,414,362))
+        panel=A.NSView.alloc().initWithFrame_(R(0,0,414,398))
+        put(panel,field("Оформление"),0,367,160,23)
+        design=put(panel,popup(["Классическое","Современное"],int(self.p.get("modern",False))),174,366,236,27)
         put(panel,field("Тема"),0,331,100,23)
         theme=put(panel,popup(["Светлая","Тёмная"],int(self.p["dark"])),174,330,236,27)
         boxes={}
@@ -383,7 +423,7 @@ class ReplaDelegate(NSObject):
         for i,(name,label) in enumerate([("openkey","Открыть"),("replacekey","Заменить")]):
             put(panel,field(label+"   ⌘ + ⌥ +"),0,185-i*32,174,24)
             keys[name]=put(panel,popup(list(KEYS),list(KEYS).index(self.p[name])),174,185-i*32,236,27)
-        put(panel,field("Словарь замен, одна пара на строку (hello = hey)"),0,119,410,25)
+        put(panel,field("До перевода, одна пара на строку (Ммм = Mmm)"),0,119,410,25)
         rules,scroll=editor(panel);rules.setDelegate_(None);rules.setFont_(A.NSFont.systemFontOfSize_(14))
         rules.setString_(self.p["rules"]);scroll.setFrame_(R(0,0,410,113))
         alert.setAccessoryView_(panel);alert.addButtonWithTitle_("Сохранить");alert.addButtonWithTitle_("Отмена")
@@ -392,7 +432,7 @@ class ReplaDelegate(NSObject):
         if vals["openkey"]==vals["replacekey"]!="Выкл.":show_error("Назначьте разные сочетания.");return
         prior=self.p.copy()
         self.p.update(vals);self.p.update({k:bool(v.state()) for k,v in boxes.items()})
-        self.p.update(dark=bool(theme.indexOfSelectedItem()),rules=str(rules.string())[:6000])
+        self.p.update(modern=bool(design.indexOfSelectedItem()),dark=bool(theme.indexOfSelectedItem()),rules=str(rules.string())[:6000])
         self.theme();c.save(self.p)
         if any(self.p[k]!=prior[k] for k in ("fast","rules","dashes")):self.schedule(0)
     def applicationWillTerminate_(self,n):

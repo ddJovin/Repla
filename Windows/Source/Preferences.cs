@@ -26,6 +26,7 @@ namespace Repla
             Window.Icon = owner.Icon;
             FitToScreen(Window);
             C<TextBox>("CustomRules").Text = current.CustomRules;
+            C<ComboBox>("Appearance").SelectedIndex = current.Modern ? 1 : 0;
             C<ComboBox>("ThemeChoice").SelectedIndex = current.DarkTheme ? 1 : 0;
             C<CheckBox>("Dashes").IsChecked = current.NoDashes;
             C<CheckBox>("FastTranslation").IsChecked = current.FastTranslation;
@@ -106,6 +107,7 @@ namespace Repla
             }
 
             edit.CustomRules = C<TextBox>("CustomRules").Text.Trim();
+            edit.Modern = C<ComboBox>("Appearance").SelectedIndex == 1;
             edit.DarkTheme = C<ComboBox>("ThemeChoice").SelectedIndex == 1;
             edit.NoDashes = On("Dashes");
             edit.FastTranslation = On("FastTranslation");

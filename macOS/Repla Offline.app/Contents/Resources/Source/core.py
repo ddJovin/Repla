@@ -4,7 +4,7 @@ import engine
 from collections import OrderedDict
 BASE=Path.home()/"Library"/"Application Support"/"Repla Offline"
 engine.ROOT=BASE
-DEFAULT=dict(dark=False,copy=True,dashes=True,fast=True,double=True,style=0,rules="",src="auto",dst="pair",openkey="T",replacekey="Return")
+DEFAULT=dict(modern=False,dark=False,copy=True,dashes=True,fast=True,double=True,style=0,rules="",src="auto",dst="pair",openkey="T",replacekey="Return")
 LANG=dict(en="Английский",ru="Русский",de="Немецкий",fr="Французский",es="Испанский",it="Итальянский",pt="Португальский",pl="Польский",uk="Украинский",tr="Турецкий",ko="Корейский",ja="Японский",zh="Китайский")
 def prefs():
     try:return DEFAULT|json.loads((BASE/"settings.json").read_text())

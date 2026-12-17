@@ -11,6 +11,7 @@ namespace Repla
         public string Model { get; set; }
         public string CustomRules { get; set; }
         public int Style { get; set; }
+        public bool Modern { get; set; }
         public bool DarkTheme { get; set; }
         public bool NoDashes { get; set; }
         public bool FastTranslation { get; set; }
@@ -46,7 +47,7 @@ namespace Repla
         public void Normalize()
         {
             Model = "Argos";
-            if (Style < 0 || Style >= TranslationStyle.Names.Length) Style = 0;
+            Style = 1;
             if (CustomRules == null) CustomRules = "";
             if (Language.Get(SourceId) == null || SourceId == "pair") SourceId = "auto";
             if (Language.Get(TargetId) == null || TargetId == "auto") TargetId = "pair";

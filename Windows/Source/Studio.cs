@@ -23,7 +23,7 @@ namespace Repla
         private readonly SettingsStore store;
         private readonly OfflineEngine engine;
         private readonly TextBox source, output, context;
-        private readonly ComboBox sourceLanguage, targetLanguage, style;
+        private readonly ComboBox sourceLanguage, targetLanguage;
         private readonly DispatcherTimer typing = new DispatcherTimer();
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly WordPicker words;
@@ -49,7 +49,7 @@ namespace Repla
             this.store = store;
             this.engine = engine;
             options = store.Load();
-            Palette.Apply(options.DarkTheme);
+            Palette.Apply(options.DarkTheme, options.Modern);
             FitToScreen(Window);
             using (var stream = Resource("Repla.ico")) Window.Icon = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             source = C<TextBox>("SourceText");
@@ -57,15 +57,12 @@ namespace Repla
             context = C<TextBox>("Conversation");
             sourceLanguage = C<ComboBox>("SourceChoice");
             targetLanguage = C<ComboBox>("TargetChoice");
-            style = C<ComboBox>("StyleChoice");
             sourceLanguage.ItemsSource = new[] { Language.Detect }.Concat(OfflineEngine.Languages());
             targetLanguage.ItemsSource = new[] { Language.Pair }.Concat(OfflineEngine.Languages());
-            style.ItemsSource = TranslationStyle.Names;
             sourceLanguage.SelectedItem = Language.Get(options.SourceId);
             targetLanguage.SelectedItem = Language.Get(options.TargetId);
             if (sourceLanguage.SelectedIndex < 0) sourceLanguage.SelectedIndex = 0;
             if (targetLanguage.SelectedIndex < 0) targetLanguage.SelectedIndex = 0;
-            style.SelectedIndex = options.Style;
             words = new WordPicker(output, () => !closed && !prefsOpen && last != null && active == null,
                 LoadWordChoices, ApplyWord);
             typing.Tick += async delegate
@@ -98,7 +95,6 @@ namespace Repla
             });
             sourceLanguage.SelectionChanged += ChoiceChanged;
             targetLanguage.SelectionChanged += ChoiceChanged;
-            style.SelectionChanged += ChoiceChanged;
             C<Button>("CopyButton").Click += async delegate { await Copy(); };
             C<Button>("ApplyButton").Click += async delegate { await PasteBack(); };
             C<Button>("PasteButton").Click += delegate { PasteSource(); };
@@ -110,6 +106,7 @@ namespace Repla
             C<Button>("ClearContext").Click += delegate { context.Clear(); context.Focus(); };
             C<Button>("ContextButton").Click += delegate { ToggleContext(); };
             C<Button>("SwapButton").Click += delegate { Swap(); };
+            C<Button>("UpdateButton").Click += CheckUpdates;
             C<Button>("SettingsButton").Click += delegate { ShowPreferences(false); };
             Window.PreviewKeyDown += LocalKey;
             Window.SourceInitialized += StartDesktop;
@@ -190,6 +187,35 @@ namespace Repla
             }));
         }
 
+        private async void CheckUpdates(object sender, RoutedEventArgs args)
+        {
+            var button = C<Button>("UpdateButton");
+            button.IsEnabled = false;
+            button.Content = "Проверяю…";
+            try {
+                string dir = AppDomain.CurrentDomain.BaseDirectory;
+                var info = new ProcessStartInfo(System.IO.Path.Combine(dir,"runtime","python.exe"),
+                    "-I -u Source\\update.py " + Process.GetCurrentProcess().Id) {
+                    WorkingDirectory=dir, UseShellExecute=false, CreateNoWindow=true,
+                    RedirectStandardInput=true, RedirectStandardOutput=true
+                };
+                using (var proc = Process.Start(info)) {
+                    string state = await proc.StandardOutput.ReadLineAsync();
+                    if (state=="CURRENT") {
+                        MessageBox.Show(Window,"Установлена последняя версия 2.3.0.","Repla");
+                    } else if (state!=null && state.StartsWith("READY ")) {
+                        bool ok = MessageBox.Show(Window,"Установить Repla " + state.Substring(6) +
+                            " и перезапустить приложение? Текст в окне не сохранится.","Обновление Repla",
+                            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)==MessageBoxResult.Yes;
+                        proc.StandardInput.WriteLine(ok?"YES":"NO");
+                        proc.StandardInput.Close();
+                        if(ok) Exit();
+                    } else Status("Не удалось проверить обновления.",true);
+                }
+            } catch (Exception) { Status("Ошибка запуска обновления. Проверьте установку Repla.",true); }
+            finally { button.Content="Проверить обновления"; button.IsEnabled=true; }
+        }
+
         internal void Exit() { quitting = true; Window.Close(); }
 
         private void Closing(object sender, CancelEventArgs e)
@@ -231,10 +257,10 @@ namespace Repla
 
         private void ChoiceChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (updating || sourceLanguage.SelectedItem == null || targetLanguage.SelectedItem == null || style.SelectedIndex < 0) return;
+            if (updating || sourceLanguage.SelectedItem == null || targetLanguage.SelectedItem == null) return;
             options.SourceId = ((Language)sourceLanguage.SelectedItem).Id;
             options.TargetId = ((Language)targetLanguage.SelectedItem).Id;
-            options.Style = style.SelectedIndex;
+
             Changed(false);
             Persist();
         }
@@ -666,7 +692,7 @@ namespace Repla
             bool newTranslation = options.NoDashes != candidate.NoDashes || options.Model != candidate.Model ||
                 options.CustomRules != candidate.CustomRules || options.FastTranslation != candidate.FastTranslation;
             options = candidate;
-            Palette.Apply(options.DarkTheme);
+            Palette.Apply(options.DarkTheme, options.Modern);
             if (newTranslation) { recent.Clear(); if (!manual) ClearResult(); }
             Refresh(); Status("Настройки сохранены.", false, true);
             return "";

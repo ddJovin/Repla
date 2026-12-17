@@ -13,7 +13,7 @@ import time
 import urllib.request
 import zipfile
 
-VERSION = "2.3.0"
+VERSION = "2.3.1"
 BASE = "https://raw.githubusercontent.com/ddJovin/Repla/main/"
 MAC = sys.platform == "darwin"
 SYSTEM = "macOS" if MAC else "Windows"

@@ -79,3 +79,54 @@ class Updater(unittest.TestCase):
             self.assertEqual(old.read_text(),"a")
             u.swap([(old,new)],Path(d)/"save2",lambda:None)
             self.assertEqual(old.read_text(),"b")
+
+class SentenceEdits(unittest.TestCase):
+    def test_mid_sentence(self):
+        for source,model,expected in [
+            ("Ммм ты тут?","Are you here?","Mmm are you here?"),
+            ("Ммм, ты тут?","Are you here?","Mmm, are you here?"),
+            ("Ммм. Ты тут?","Are you here?","Mmm. Are you here?"),
+            ("Ммм я здесь","I'm here","Mmm I'm here"),
+            ("Ммм Анна дома","Anna is home","Mmm Anna is home"),
+            ("Ммм США","USA","Mmm USA")]:
+            with patch.object(e,"translate",return_value=[model]):
+                self.assertEqual(list(e.variants(dict(message=source,rules="Ммм = Mmm"),"ru","en"))[-1],expected)
+
+    def test_change_tense(self):
+        q=dict(message="Привет! Ты получил письмо? Хорошо.",before="Hello! ",selected="You",
+               after=" must have received the letter? Great.")
+        with patch.object(e,"continuations",return_value=[]):
+            choices=e.suggestions(q,"ru","en")
+        self.assertGreaterEqual(len(choices),6)
+        self.assertIn("Have you received the letter?",[x["text"] for x in choices])
+        item=next(x for x in choices if x["text"]=="Did you receive the letter?")
+        self.assertTrue(item["phrase"])
+        self.assertEqual(q["before"].removesuffix(item["lead"])+item["text"]+q["after"].removeprefix(item["tail"]),
+                         "Hello! Did you receive the letter? Great.")
+
+    def test_glossary_and_emoji(self):
+        q=dict(message="Ммм, ты видел это? 😊",before="Mmm, ",selected="did",
+               after=" you see it? 😊",rules="Ммм = Mmm")
+        with patch.object(e,"continuations",return_value=[]) as gen:
+            rows=e.suggestions(q,"ru","en")
+            self.assertEqual(gen.call_args.args[0],"ты видел это?")
+            self.assertIn("have you seen it?",[x["text"] for x in rows])
+            self.assertTrue(all(not x['lead'] and x['tail']==" you see it?" for x in rows))
+
+    def test_filter(self):
+        q=dict(message="Ты получил 2 письма?",before="",selected="Did",after=" you get 2 letters?")
+        with patch.object(e,"continuations",return_value=["Didn't you get 2 letters?","Have you get 2 letters?","Have you received 3 letters?","Have they received 2 letters?"]):
+            rows=e.suggestions(q,"ru","en")
+            self.assertTrue(rows)
+            self.assertTrue(all("2 letters" in x["text"] and "they" not in x["text"] and "n't" not in x["text"] for x in rows))
+
+    def test_decoder_at_cursor(self):
+        tok=SimpleNamespace(encode=lambda x,**kw:["▁"+y for y in x.split()])
+        def decode(src,**kw):
+            self.assertTrue(kw["return_alternatives"])
+            self.assertEqual(kw["target_prefix"],[["▁I"]])
+            return [SimpleNamespace(hypotheses=[["▁I","▁"+x,"▁it"] for x in ("see","love","like")])]
+        with patch.object(e,"load",return_value=(tok,SimpleNamespace(translate_batch=decode),"")):
+            result=e.continuations("Я вижу это","I ","ru","en")
+            self.assertIn("I see it",result)
+            e.continuations.cache_clear()

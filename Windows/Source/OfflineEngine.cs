@@ -29,13 +29,20 @@ namespace Repla
                     (Directory.Exists(Path.Combine(Root,"models",code+"_en")) && Directory.Exists(Path.Combine(Root,"models","en_"+code))));
             });
         }
+        public sealed class Suggestion
+        {
+            public string text {get;set;}
+            public string lead {get;set;}
+            public string tail {get;set;}
+            public bool phrase {get;set;}
+        }
         public class Reply
         {
             public string text {get;set;}
             public string src {get;set;}
             public string dst {get;set;}
             public string error {get;set;}
-            public string[] choices {get;set;}
+            public Suggestion[] choices {get;set;}
             public string partial {get;set;}
         }
 
@@ -117,12 +124,20 @@ namespace Repla
             if(String.IsNullOrWhiteSpace(reply.text)) throw new ApplicationException("Не удалось перевести текст.");
             return new TranslationResult {Text=clean?Punctuation.Clean(reply.text):reply.text, Source=reply.src,Target=reply.dst};
         }
-        public async Task<string[]> Alternatives(TranslationInput input,TranslationResult result,WordSpan span,CancellationToken token)
+        public async Task<Suggestion[]> Alternatives(TranslationInput input,TranslationResult result,WordSpan span,CancellationToken token)
         {
             var reply=await Ask(new {message=input.Message,src=result.Source,dst=result.Target,selected=span.Word,
                 before=span.Before,after=span.After,context=input.Context,style=input.Options.Style,rules=input.Options.CustomRules},token,null).ConfigureAwait(false);
-            return reply.choices.Select(x=>input.Options.NoDashes?Punctuation.Clean(x):x)
-                .Where(x=>!String.IsNullOrWhiteSpace(x)&&x!=span.Word).Distinct().Take(5).ToArray();
+            var resultOptions = new List<Suggestion>();
+            foreach (var item in reply.choices ?? new Suggestion[0]) {
+                if (item == null || item.lead == null || item.tail == null || String.IsNullOrWhiteSpace(item.text)) continue;
+                if (!span.Before.EndsWith(item.lead,StringComparison.Ordinal) ||
+                    !span.After.StartsWith(item.tail,StringComparison.Ordinal)) continue;
+                if (input.Options.NoDashes) item.text = Punctuation.Clean(item.text);
+                if (!String.IsNullOrWhiteSpace(item.text) && item.text != item.lead + span.Word + item.tail)
+                    resultOptions.Add(item);
+            }
+            return resultOptions.ToArray();
         }
         public static string Explain(Exception e)
         {

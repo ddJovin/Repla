@@ -297,16 +297,27 @@ class ReplaDelegate(NSObject):
             self.status.setStringValue_("Выберите замену")
             self.selection=(i,j,old,k,values)
             # Nonactivating panel keeps typing and selection in the text view.
-            rows=list(enumerate(values))+([(-2,"Удалить знак")] if mark else [(-1,"Ввести свой вариант…")])
-            w,h=(200,98) if mark else (258,30*len(rows)+4)
+            rows=list(enumerate(values))+[(-2,"Удалить знак")] if mark else [
+                (n,("Фраза  ·  " if item["phrase"] else "")+item["text"]) for n,item in enumerate(values)]+[(-1,"Ввести свой вариант…")]
+            w,h=(200,98) if mark else (460,min(334,30*len(rows)+4))
             anchor=self.win.convertPointToScreen_(self.output.convertPoint_toView_(point,None))
             screen=self.win.screen() or A.NSScreen.mainScreen()
             frame=screen.visibleFrame()
             x=max(frame.origin.x,min(anchor.x,frame.origin.x+frame.size.width-w))
             y=anchor.y-h-16
-            if y<frame.origin.y:y=anchor.y+18
+            if y<frame.origin.y:y=min(anchor.y+18,frame.origin.y+frame.size.height-h)
             panel=A.NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(R(x,y,w,h),1<<7,A.NSBackingStoreBuffered,False)
             panel.setReleasedWhenClosed_(False);panel.setHasShadow_(True);panel.setBecomesKeyOnlyIfNeeded_(True)
+            host=panel.contentView()
+            total=h
+            if not mark and 30*len(rows)+4>h:
+                total=30*len(rows)+4
+                scroll=A.NSScrollView.alloc().initWithFrame_(R(0,0,w,h))
+                scroll.setHasVerticalScroller_(True)
+                host=A.NSView.alloc().initWithFrame_(R(0,0,w-18,total))
+                scroll.setDocumentView_(host)
+                panel.contentView().addSubview_(scroll)
+                host.scrollPoint_((0,total-h))
             for row,(tag,title) in enumerate(rows):
                 btn=button(title,"choose:");btn.setTag_(tag)
                 btn.setRefusesFirstResponder_(True);btn.setBordered_(False)
@@ -315,7 +326,7 @@ class ReplaDelegate(NSObject):
                     btn.setAlignment_(A.NSTextAlignmentCenter)
                     btn.setFont_(A.NSFont.systemFontOfSize_(19))
                     put(panel.contentView(),btn,4+48*(row%4),h-32-30*(row//4),48,29)
-                else:put(panel.contentView(),btn,9,4 if mark else h-32-30*row,w-18,29)
+                else:put(host,btn,9,4 if mark else total-32-30*row,w-32,29)
             self.wordPanel=panel
             self.win.addChildWindow_ordered_(panel,A.NSWindowAbove)
             panel.orderFront_(None)
@@ -323,7 +334,7 @@ class ReplaDelegate(NSObject):
             menu([x for x in c.MARKS if x!=old[i:j]])
             return
         def work():
-            try:values=engine.choices(q,*engine.direction(q))
+            try:values=engine.suggestions(q,*engine.direction(q))
             except Exception:values=[]
             loop.callAfter(menu,values)
         self.pool.submit(work)
@@ -339,6 +350,11 @@ class ReplaDelegate(NSObject):
             a.addButtonWithTitle_("Заменить");a.addButtonWithTitle_("Отмена");a.window().setInitialFirstResponder_(text)
             if a.runModal()!=1000:return
             new=str(text.stringValue()).strip()
+        elif isinstance(values[tag],dict):
+            option=values[tag]
+            if not old[:i].endswith(option["lead"]) or not old[j:].startswith(option["tail"]):return
+            i-=len(option["lead"]);j+=len(option["tail"])
+            new=option["text"]
         else:new=values[tag]
         if (not new and tag!=-2) or self.last!=old:return
         self.win.makeFirstResponder_(self.output)
@@ -392,7 +408,7 @@ class ReplaDelegate(NSObject):
                 ok=alert.runModal()==1000
                 proc.stdin.write("YES\n" if ok else "NO\n");proc.stdin.close()
                 if ok:app.terminate_(None)
-            elif state=="CURRENT":show_error("Установлена последняя версия 2.3.0.")
+            elif state=="CURRENT":show_error("Установлена последняя версия 2.3.1.")
             else:self.status.setStringValue_("Не удалось проверить обновления.")
         def run():
             try:

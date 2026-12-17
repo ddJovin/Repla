@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo Repla Offline 2.3.0 - Windows x64
+echo Repla Offline 2.3.1 - Windows x64
 echo Close previous Repla instances before continuing.
 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0Source\Install.ps1"
 if errorlevel 1 goto failed

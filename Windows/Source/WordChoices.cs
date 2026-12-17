@@ -48,15 +48,15 @@ namespace Repla
     {
         private readonly TextBox editor;
         private readonly Func<bool> enabled;
-        private readonly Func<WordSpan, CancellationToken, Task<string[]>> load;
+        private readonly Func<WordSpan, CancellationToken, Task<OfflineEngine.Suggestion[]>> load;
         private readonly Action<WordSpan, string> replace;
-        private readonly Dictionary<string, string[]> cache = new Dictionary<string, string[]>();
+        private readonly Dictionary<string, OfflineEngine.Suggestion[]> cache = new Dictionary<string, OfflineEngine.Suggestion[]>();
         private Popup menu;
         private CancellationTokenSource request;
         private Point down;
         private bool clicked;
 
-        public WordPicker(TextBox editor, Func<bool> enabled, Func<WordSpan, CancellationToken, Task<string[]>> load, Action<WordSpan, string> replace)
+        public WordPicker(TextBox editor, Func<bool> enabled, Func<WordSpan, CancellationToken, Task<OfflineEngine.Suggestion[]>> load, Action<WordSpan, string> replace)
         {
             this.editor = editor;
             this.enabled = enabled;
@@ -133,7 +133,7 @@ namespace Repla
 
         private static Button Item(string title, bool available)
         {
-            var item = new Button { Content = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, MaxWidth = 315 },
+            var item = new Button { Content = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, MaxWidth = 390 },
                 IsEnabled = available, Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Left,
                 Padding = new Thickness(10,4,10,4), MinHeight = 28, BorderThickness = new Thickness(0) };
             return item;
@@ -146,12 +146,15 @@ namespace Repla
             var rect = editor.GetRectFromCharacterIndex(anchor);
             if (rect.IsEmpty) return;
             var items = new StackPanel();
-            var frame = new Border { Child = items, BorderThickness = new Thickness(1), Padding = new Thickness(2) };
+            var scroll = new ScrollViewer { Content = items, Focusable = false,
+                MaxHeight = Math.Min(385, SystemParameters.WorkArea.Height * 0.60),
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            var frame = new Border { Child = scroll, BorderThickness = new Thickness(1), Padding = new Thickness(2) };
             frame.SetResourceReference(Border.BackgroundProperty, "Paper");
             frame.SetResourceReference(Border.BorderBrushProperty, "Line");
             var popup = new Popup { StaysOpen = true, Focusable = false, Child = frame, PlacementTarget = editor, Placement = PlacementMode.Bottom,
                 PlacementRectangle = new Rect(rect.Left, rect.Top, 1, rect.Height), VerticalOffset = 4,
-                MinWidth = 190, MaxWidth = 350 };
+                MinWidth = 190, MaxWidth = 440 };
 
             menu = popup;
             if (span.IsMark)
@@ -212,7 +215,7 @@ namespace Repla
             try
             {
                 string cacheKey = span.Start.ToString(CultureInfo.InvariantCulture) + "/" + span.Length;
-                string[] options;
+                OfflineEngine.Suggestion[] options;
                 if (!cache.TryGetValue(cacheKey, out options))
                 {
                     options = await load(span, token.Token);
@@ -221,13 +224,22 @@ namespace Repla
                 }
                 items.Children.RemoveAt(1);
                 if (options.Length == 0) items.Children.Add(Item("Подходящих замен не нашлось", false));
-                foreach (string word in options)
+                bool header = false;
+                foreach (var option in options)
                 {
+                    if (option.phrase && !header) {
+                        items.Children.Add(Item("Заменить фразу целиком", false));
+                        header = true;
+                    }
+                    var target = new WordSpan(span.Text, span.Start-option.lead.Length,
+                        span.Length+option.lead.Length+option.tail.Length);
+                    string word = option.text;
                     var choice = Item(word, true);
+                    choice.ToolTip = option.phrase ? "Заменить «" + target.Word + "»" : "Заменить выделение";
                     choice.Click += delegate
                     {
                         popup.IsOpen = false;
-                        if (enabled() && editor.Text == span.Text) replace(span, word);
+                        if (enabled() && editor.Text == span.Text) replace(target, word);
                     };
                     items.Children.Add(choice);
                 }

@@ -5,7 +5,7 @@
   <DockPanel LastChildFill="False" Margin="6,3">
    <Button x:Name="SettingsButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Настройки"/>
    <Button x:Name="ContextButton" Style="{StaticResource Quiet}"><StackPanel Orientation="Horizontal"><TextBlock x:Name="ContextLabel"/><TextBlock x:Name="ContextArrow" FontFamily="Segoe MDL2 Assets" Margin="7,2,0,0" Text="&#xE76C;"/></StackPanel></Button>
-   <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Проверить обновления" ToolTip="Repla 2.3.0"/>
+   <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Проверить обновления" ToolTip="Repla 2.3.1"/>
   </DockPanel>
   <Border Grid.Row="1" Background="{DynamicResource Band}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1">
    <Grid Margin="7,5"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="46"/><ColumnDefinition/></Grid.ColumnDefinitions>

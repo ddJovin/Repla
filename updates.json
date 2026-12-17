@@ -1,10 +1,10 @@
 {
   "Windows": {
-    "version": "2.3.0",
-    "sha256": "5a72bb960d0c4f283c9cdb8b81eef1d14c17d5733c3407cbf3c5d772f7e44472"
+    "version": "2.3.1",
+    "sha256": "21a811fc952cf2a0127b3afc5af78a8230b2dcd286182ad9bf0b2616ab5c220a"
   },
   "macOS": {
-    "version": "2.3.0",
-    "sha256": "1481a9bbb73ab350cba8aefe68f74baef58248fc32f1d5d0f319ad224d0a6fce"
+    "version": "2.3.1",
+    "sha256": "5a88bc6d180e1af2217c3adfcab771152a6bd01b1b2390ad59902158665d6a78"
   }
 }

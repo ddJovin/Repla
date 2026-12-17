@@ -202,7 +202,7 @@ namespace Repla
                 using (var proc = Process.Start(info)) {
                     string state = await proc.StandardOutput.ReadLineAsync();
                     if (state=="CURRENT") {
-                        MessageBox.Show(Window,"Установлена последняя версия 2.3.0.","Repla");
+                        MessageBox.Show(Window,"Установлена последняя версия 2.3.1.","Repla");
                     } else if (state!=null && state.StartsWith("READY ")) {
                         bool ok = MessageBox.Show(Window,"Установить Repla " + state.Substring(6) +
                             " и перезапустить приложение? Текст в окне не сохранится.","Обновление Repla",
@@ -618,7 +618,7 @@ namespace Repla
             finally { End(work); }
         }
 
-        private Task<string[]> LoadWordChoices(WordSpan span, CancellationToken token)
+        private Task<OfflineEngine.Suggestion[]> LoadWordChoices(WordSpan span, CancellationToken token)
         {
             var input = new TranslationInput { Message = source.Text, Context = context.Text, Options = options.Copy() };
             return engine.Alternatives(input, last, span, token);

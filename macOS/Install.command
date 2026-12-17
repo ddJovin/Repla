@@ -37,7 +37,7 @@ echo '3/4  Проверка моделей и интерфейса'
 "$bundle/Contents/MacOS/Repla" --check
 echo '4/4  Установка приложения'
 dest="$HOME/Applications/Repla Offline.app"
-if [[ -e "$dest" ]]; then dest="$HOME/Applications/Repla Offline 2.3.0 $(date +%Y%m%d-%H%M%S).app"; fi
+if [[ -e "$dest" ]]; then dest="$HOME/Applications/Repla Offline 2.3.1 $(date +%Y%m%d-%H%M%S).app"; fi
 /usr/bin/ditto "$bundle" "$dest"
 echo "Готово. $dest"
 /usr/bin/open -R "$dest"

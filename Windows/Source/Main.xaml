@@ -40,7 +40,7 @@
     <WrapPanel Grid.Column="1" Margin="6,0,0,0">
      <Button x:Name="CopyButton" Content="Копировать" Padding="8,3"/>
      <Button x:Name="ApplyButton" Content="Заменить" Padding="8,3" ToolTip="Заменить выделение"/>
-     <TextBlock x:Name="WordHint" Text="Щелчок по слову для замены" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="5,0"/>
+     <TextBlock x:Name="WordHint" Text="Нажмите на слово или знак" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="5,0"/>
     </WrapPanel>
    </Grid>
   </Border>

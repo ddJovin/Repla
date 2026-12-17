@@ -50,7 +50,16 @@ class ResultView(A.NSTextView):
         p=self.convertPoint_fromView_(event.locationInWindow(),None)
         if p.y>self.layoutManager().usedRectForTextContainer_(self.textContainer()).size.height+14:return
         r=self.selectedRange()
-        loc=r.location if r.length else self.characterIndexForInsertionAtPoint_(p)
+        if r.length:loc=r.location
+        else:
+            origin=self.textContainerOrigin()
+            layout=self.layoutManager()
+            pt=(p.x-origin.x,p.y-origin.y)
+            glyph=layout.glyphIndexForPoint_inTextContainer_(pt,self.textContainer())
+            if glyph>=layout.numberOfGlyphs():return
+            bounds=layout.boundingRectForGlyphRange_inTextContainer_(NSMakeRange(glyph,1),self.textContainer())
+            if not (bounds.origin.x-1<=pt[0]<=bounds.origin.x+bounds.size.width+1 and bounds.origin.y<=pt[1]<=bounds.origin.y+bounds.size.height):return
+            loc=layout.characterIndexForGlyphAtIndex_(glyph)
         span=c.pick(str(self.string()),loc,r.length)
         if span:delegate.suggest(span,p)
     def keyDown_(self,event):
@@ -121,7 +130,7 @@ class ReplaDelegate(NSObject):
         self.clearBtn.setToolTip_("Очистить текст");self.clearBtn.setAccessibilityLabel_("Очистить текст")
         self.input.setTextContainerInset_((34,13))
         self.copyBtn=button("Копировать","copyResult:");self.replaceBtn=button("Заменить выделение","replaceBack:")
-        self.status=field("Локально   |   ⌘+C+C");self.count=field("0 / 24 000");self.hint=field("Нажмите на слово для замены")
+        self.status=field("Локально   |   ⌘+C+C");self.count=field("0 / 24 000");self.hint=field("Нажмите на слово или знак")
         for v in [self.ctx,self.opts,self.styleLabel,self.style,self.leftLang,self.rightLang,self.swapBtn,self.pasteBtn,self.clearBtn,self.copyBtn,self.replaceBtn,self.status,self.count,self.hint]:parent.addSubview_(v)
         self.ready(False);self.layout();w.center();w.setDelegate_(self)
         if "--check" in sys.argv:
@@ -264,6 +273,8 @@ class ReplaDelegate(NSObject):
         if not self.last or self.busy:return
         i,j=span;old=self.last
         self.word+=1;k=self.word
+        mark=c.is_mark(old[i:j])
+        if mark:self.output.setSelectedRange_(NSMakeRange(c.units(old[:i]),c.units(old[i:j])))
         caret=self.output.selectedRange()
         q=self.query();q.update(selected=old[i:j],before=old[:i],after=old[j:])
         self.status.setStringValue_("Подбираю замены…")
@@ -272,8 +283,8 @@ class ReplaDelegate(NSObject):
             self.status.setStringValue_("Выберите замену")
             self.selection=(i,j,old,k,values)
             # Nonactivating panel keeps typing and selection in the text view.
-            rows=list(enumerate(values))+[(-1,"Ввести свой вариант…")]
-            w,h=258,30*len(rows)+4
+            rows=list(enumerate(values))+([(-2,"Удалить знак")] if mark else [(-1,"Ввести свой вариант…")])
+            w,h=(200,98) if mark else (258,30*len(rows)+4)
             anchor=self.win.convertPointToScreen_(self.output.convertPoint_toView_(point,None))
             screen=self.win.screen() or A.NSScreen.mainScreen()
             frame=screen.visibleFrame()
@@ -286,10 +297,17 @@ class ReplaDelegate(NSObject):
                 btn=button(title,"choose:");btn.setTag_(tag)
                 btn.setRefusesFirstResponder_(True);btn.setBordered_(False)
                 btn.setAlignment_(A.NSTextAlignmentLeft);btn.setToolTip_(title)
-                put(panel.contentView(),btn,9,h-32-30*row,w-18,29)
+                if mark and tag>=0:
+                    btn.setAlignment_(A.NSTextAlignmentCenter)
+                    btn.setFont_(A.NSFont.systemFontOfSize_(19))
+                    put(panel.contentView(),btn,4+48*(row%4),h-32-30*(row//4),48,29)
+                else:put(panel.contentView(),btn,9,4 if mark else h-32-30*row,w-18,29)
             self.wordPanel=panel
             self.win.addChildWindow_ordered_(panel,A.NSWindowAbove)
             panel.orderFront_(None)
+        if mark:
+            menu([x for x in c.MARKS if x!=old[i:j]])
+            return
         def work():
             try:values=engine.choices(q,*engine.direction(q))
             except Exception:values=[]
@@ -300,14 +318,15 @@ class ReplaDelegate(NSObject):
         if self.word!=k or self.last!=old:return
         tag=s.tag()
         self.dismissWords()
-        if tag<0:
+        if tag==-2:new=""
+        elif tag<0:
             a=A.NSAlert.new();a.setMessageText_("Заменить выделение")
             text=A.NSTextField.alloc().initWithFrame_(R(0,0,290,26));text.setStringValue_(old[i:j]);a.setAccessoryView_(text)
             a.addButtonWithTitle_("Заменить");a.addButtonWithTitle_("Отмена");a.window().setInitialFirstResponder_(text)
             if a.runModal()!=1000:return
             new=str(text.stringValue()).strip()
         else:new=values[tag]
-        if not new or self.last!=old:return
+        if (not new and tag!=-2) or self.last!=old:return
         self.win.makeFirstResponder_(self.output)
         self.output.insertText_replacementRange_(c.clean(new,self.p["dashes"]),NSMakeRange(c.units(old[:i]),c.units(old[i:j])))
     @objc.python_method

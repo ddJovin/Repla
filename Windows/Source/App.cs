@@ -12,9 +12,9 @@ using System.Windows.Threading;
 [assembly: AssemblyTitle("Repla")]
 [assembly: AssemblyProduct("Repla")]
 [assembly: AssemblyDescription("Repla Offline")]
-[assembly: AssemblyVersion("2.2.1.0")]
+[assembly: AssemblyVersion("2.2.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyFileVersion("2.2.1.0")]
+[assembly: AssemblyFileVersion("2.2.2.0")]
 
 namespace Repla
 {

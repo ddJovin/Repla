@@ -17,6 +17,9 @@ namespace Repla
     internal sealed class WordSpan
     {
         private static readonly Regex Words = new Regex(@"[\p{L}\p{M}\p{Nd}]+(?:['’\-\u2010\u2011][\p{L}\p{M}\p{Nd}]+)*");
+        public static readonly string[] Marks = { "?", "!", ".", ",", "…", "?!", ":", ";" };
+        private static readonly Regex Signs = new Regex(@"[.]{3}|[?!]+|[.,…:;。！？、，：；]");
+        public bool IsMark { get { return Regex.IsMatch(Word, @"^[.?!,…:;。！？、，：；]+$"); } }
         public readonly string Text;
         public readonly int Start, Length;
         public WordSpan(string text, int start, int length) { Text = text; Start = start; Length = length; }
@@ -28,6 +31,10 @@ namespace Repla
         public static WordSpan At(string text, int character)
         {
             if (character < 0 || character >= text.Length) return null;
+            if (".?!,…:;。！？、，：；".IndexOf(text[character]) >= 0)
+                foreach (Match sign in Signs.Matches(text))
+                    if (sign.Index <= character && character < sign.Index + sign.Length)
+                        return new WordSpan(text, sign.Index, sign.Length);
             foreach (Match m in Words.Matches(text))
             {
                 if (m.Index > character) return null;
@@ -96,9 +103,9 @@ namespace Repla
             var point = e.GetPosition(editor);
             if (Math.Abs(point.X - down.X) > SystemParameters.MinimumHorizontalDragDistance ||
                 Math.Abs(point.Y - down.Y) > SystemParameters.MinimumVerticalDragDistance) return;
-            int near = editor.GetCharacterIndexFromPoint(point, false);
+            int near = editor.GetCharacterIndexFromPoint(point, true);
             if (near < 0) return;
-            foreach (int i in new[] { near, near - 1 })
+            foreach (int i in new[] { near, near - 1, near + 1 })
             {
                 if (i < 0 || i >= editor.Text.Length) continue;
                 var a = editor.GetRectFromCharacterIndex(i);
@@ -147,6 +154,34 @@ namespace Repla
                 MinWidth = 190, MaxWidth = 350 };
 
             menu = popup;
+            if (span.IsMark)
+            {
+                editor.Select(span.Start, span.Length);
+                var row = new WrapPanel { Width = 196 };
+                items.Children.Add(row);
+                foreach (string mark in WordSpan.Marks)
+                {
+                    if (mark == span.Word) continue;
+                    var choice = Item(mark, true);
+                    choice.Width = 49;
+                    choice.FontSize = 19;
+                    choice.HorizontalContentAlignment = HorizontalAlignment.Center;
+                    choice.Click += delegate {
+                        popup.IsOpen = false;
+                        if (enabled() && editor.Text == span.Text) replace(span, mark);
+                    };
+                    row.Children.Add(choice);
+                }
+                var remove = Item("Удалить знак", true);
+                remove.Click += delegate {
+                    popup.IsOpen = false;
+                    if (enabled() && editor.Text == span.Text) replace(span, "");
+                };
+                items.Children.Add(remove);
+                popup.Closed += delegate { if (menu == popup) menu = null; };
+                popup.IsOpen = true;
+                return;
+            }
             var title = Item("Варианты для «" + span.Word + "»", false);
             title.FontWeight = FontWeights.SemiBold;
             items.Children.Add(title);

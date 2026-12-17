@@ -28,13 +28,15 @@ def clean(text,on):
     return "".join(parts)
 def units(text):return len(text.encode("utf-16-le"))//2
 def index(text,unit):return len(text.encode("utf-16-le")[:2*unit].decode("utf-16-le","ignore"))
+MARKS=("?","!",".",",","…","?!",":",";")
+def is_mark(text):return bool(re.fullmatch(r"[.?!,…:;。！？、，：；]+",text))
 def pick(text,start,length):
     pos=index(text,start)
     if length:
         end=index(text,start+length)
         if end-pos<=100 and text[pos:end].strip():return pos,end
         return
-    for m in re.finditer(r"[^\W_]+(?:['’‑-][^\W_]+)*",text):
+    for m in re.finditer(r"[.]{3}|[?!]+|[.,…:;。！？、，：；]|[^\W_]+(?:['’‑-][^\W_]+)*",text):
         if m.start()<=pos<m.end():return m.span()
 class Recent:
     def __init__(self):self.entries=OrderedDict()

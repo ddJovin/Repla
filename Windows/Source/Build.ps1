@@ -1,10 +1,10 @@
-param([string]$Output = (Join-Path $PSScriptRoot '..\Repla.exe'), [string]$CheckSource = '')
+﻿param([string]$Output = (Join-Path $PSScriptRoot '..\Repla.exe'), [string]$CheckSource = '')
 $ErrorActionPreference = 'Stop'
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 if (-not (Test-Path -LiteralPath (Join-Path $framework 'csc.exe'))) { $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319' }
 $compiler = Join-Path $framework 'csc.exe'
 $flags = @('/nologo','/utf8output','/codepage:65001','/optimize+','/warn:4','/platform:anycpu',"/out:$Output")
-foreach ($ref in @('System','System.Core','System.Xml','System.Security','System.Drawing','System.Windows.Forms','System.Net.Http','System.Web.Extensions','System.Xaml')) {
+foreach ($ref in @('System','System.Core','System.Xml','System.Security','System.Drawing','System.Windows.Forms','System.Web.Extensions','System.Xaml')) {
     $flags += '/reference:' + (Join-Path $framework ($ref + '.dll'))
 }
 foreach ($ref in @('PresentationCore','PresentationFramework','WindowsBase','UIAutomationClient','UIAutomationTypes')) {

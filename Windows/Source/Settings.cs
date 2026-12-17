@@ -9,7 +9,6 @@ namespace Repla
     internal sealed class Settings
     {
         public string Model { get; set; }
-        public string KeyCipher { get; set; }
         public string CustomRules { get; set; }
         public int Style { get; set; }
         public bool NoDashes { get; set; }
@@ -26,8 +25,7 @@ namespace Repla
 
         public Settings()
         {
-            Model = "gpt-5.4-mini";
-            KeyCipher = "";
+            Model = "Argos";
             CustomRules = "";
             NoDashes = true;
             FastTranslation = true;
@@ -46,7 +44,7 @@ namespace Repla
 
         public void Normalize()
         {
-            if (!OpenAIClient.ValidModel(Model)) Model = "gpt-5.4-mini";
+            Model = "Argos";
             if (Style < 0 || Style >= TranslationStyle.Names.Length) Style = 0;
             if (CustomRules == null) CustomRules = "";
             if (Language.Get(SourceId) == null || SourceId == "pair") SourceId = "auto";
@@ -61,10 +59,9 @@ namespace Repla
     internal sealed class SettingsStore
     {
         private readonly string path;
-        private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Repla/OpenAI/Windows/v1");
         public string Notice { get; private set; }
 
-        public SettingsStore(string root) { path = Path.Combine(root, "settings.json"); }
+        public SettingsStore(string root) { path = Path.Combine(root, "offline.json"); }
 
         public static string DefaultFolder
         {
@@ -74,11 +71,13 @@ namespace Repla
         public Settings Load()
         {
             Notice = "";
-            if (!File.Exists(path)) return new Settings();
+            string from = File.Exists(path) ? path : Path.Combine(Path.GetDirectoryName(path), "settings.json");
+            if (!File.Exists(from)) return new Settings();
             try
             {
-                var value = new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(path, Encoding.UTF8));
+                var value = new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(from, Encoding.UTF8));
                 if (value == null) throw new FormatException();
+                if (from != path) { value.CustomRules = ""; value.Style = 0; }
                 value.Normalize();
                 return value;
             }
@@ -87,30 +86,6 @@ namespace Repla
                 Notice = "Не удалось прочитать настройки. Открыты значения по умолчанию.";
                 return new Settings();
             }
-        }
-
-        public string Unlock(Settings value)
-        {
-            if (String.IsNullOrEmpty(value.KeyCipher)) return "";
-            try
-            {
-                var bytes = ProtectedData.Unprotect(Convert.FromBase64String(value.KeyCipher), Entropy, DataProtectionScope.CurrentUser);
-                try { return Encoding.UTF8.GetString(bytes); }
-                finally { Array.Clear(bytes, 0, bytes.Length); }
-            }
-            catch (Exception)
-            {
-                Notice = "Windows не смогла прочитать сохранённый ключ. Введите его снова.";
-                return "";
-            }
-        }
-
-        public static string Protect(string key)
-        {
-            if (String.IsNullOrWhiteSpace(key)) return "";
-            var bytes = Encoding.UTF8.GetBytes(key.Trim());
-            try { return Convert.ToBase64String(ProtectedData.Protect(bytes, Entropy, DataProtectionScope.CurrentUser)); }
-            finally { Array.Clear(bytes, 0, bytes.Length); }
         }
 
         public void Save(Settings value)

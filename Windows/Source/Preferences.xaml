@@ -23,36 +23,17 @@
   <Grid Background="White"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <TextBlock Text="Настройки" FontSize="26" FontWeight="SemiBold" Margin="24,16,24,10"/>
     <TabControl Grid.Row="1" x:Name="Tabs">
-      <TabItem Header="Подключение">
-        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24,20">
-          <DockPanel><Button x:Name="GetKey" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Получить ключ ↗" Foreground="{StaticResource Accent}" Padding="4,2" MinHeight="22"/>
-            <TextBlock Text="Ключ OpenAI API" Style="{StaticResource FieldLabel}"/></DockPanel>
-          <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="8,7">
-              <PasswordBox x:Name="Secret" BorderThickness="0" Background="Transparent" MaxLength="512" AutomationProperties.Name="Ключ OpenAI API"/>
-            </Border>
-            <Button x:Name="RemoveKey" Grid.Column="1" Content="Очистить" Margin="8,0,0,0" Style="{StaticResource Quiet}"/>
-          </Grid>
-          <TextBlock Style="{StaticResource Help}" Text="Windows шифрует ключ для вашей учётной записи. Приложение обращается напрямую к OpenAI."/>
-          <TextBlock Text="Модель перевода" Style="{StaticResource FieldLabel}" Margin="0,15,0,6"/>
-          <ComboBox x:Name="ModelChoices" AutomationProperties.Name="Модель перевода"/>
-          <TextBox x:Name="CustomModel" Margin="0,7,0,0" AutomationProperties.Name="Идентификатор модели" MaxLength="160" Visibility="Collapsed"/>
-          <TextBlock Style="{StaticResource Help}" Text="Для своей модели укажите её API ID. Нужна поддержка Responses API и структурированных ответов."/>
-          <Button x:Name="TestModel" Content="Проверить ключ и модель" HorizontalAlignment="Left" Margin="0,5,0,3"/>
-          <TextBlock Style="{StaticResource Help}" Text="Проверка запрашивает доступ к модели. При переводе OpenAI учитывает расход токенов на вашем API-аккаунте."/>
-        </StackPanel></ScrollViewer>
-      </TabItem>
       <TabItem Header="Перевод">
         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24,15">
           <CheckBox x:Name="FastTranslation" Content="Быстрый перевод"/>
-          <TextBlock Style="{StaticResource Help}" Margin="28,0,0,5" Text="Начинать перевод раньше и отключать дополнительное обдумывание у поддерживаемых моделей. Выбранная модель сохраняется."/>
+          <TextBlock Style="{StaticResource Help}" Margin="28,0,0,5" Text="Короткая пауза при наборе и меньше вариантов при поиске перевода."/>
           <CheckBox x:Name="Dashes" Content="Убирать длинные и короткие тире"/>
-          <TextBlock Style="{StaticResource Help}" Margin="28,0,0,5" Text="Модель перестраивает фразу. Repla проверяет результат и сохраняет дефисы в словах вроде well-known."/>
+          <TextBlock Style="{StaticResource Help}" Margin="28,0,0,5" Text="Дефисы в словах вроде well-known сохраняются."/>
           <CheckBox x:Name="AutoCopy" Content="Копировать готовый перевод автоматически"/>
           <CheckBox x:Name="TrayOption" Content="При закрытии оставлять приложение в трее"/>
-          <TextBlock Text="Постоянные правила перевода" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
-          <TextBlock Style="{StaticResource Help}" Margin="0,0,0,7" Text="Например, «Пиши со строчной буквы, сохраняй мои эмодзи». Правила действуют вместе с выбранным стилем."/>
-          <TextBox x:Name="CustomRules" AcceptsReturn="True" TextWrapping="Wrap" Height="75" MaxLength="6000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Постоянные правила перевода"/>
+          <TextBlock Text="Словарь замен" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+          <TextBlock Style="{StaticResource Help}" Margin="0,0,0,7" Text="Одна замена на строку в готовом переводе. Например, hello = hey."/>
+          <TextBox x:Name="CustomRules" AcceptsReturn="True" TextWrapping="Wrap" Height="75" MaxLength="6000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Словарь замен"/>
         </StackPanel></ScrollViewer>
       </TabItem>
       <TabItem Header="Клавиши">

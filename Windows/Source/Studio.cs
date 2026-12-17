@@ -21,7 +21,7 @@ namespace Repla
     internal sealed class Studio : View
     {
         private readonly SettingsStore store;
-        private readonly OpenAIClient api;
+        private readonly OfflineEngine engine;
         private readonly TextBox source, output, context;
         private readonly ComboBox sourceLanguage, targetLanguage, style;
         private readonly DispatcherTimer typing = new DispatcherTimer();
@@ -32,7 +32,6 @@ namespace Repla
         private long firstEdit, latestEdit, liveDue;
         private string liveSource, shownFor;
         private Settings options;
-        private string apiKey;
         private TranslationResult last;
         private ExternalSelection origin;
         private CancellationTokenSource active;
@@ -43,12 +42,11 @@ namespace Repla
         private bool updating, prefsOpen, quitting, trayHintShown, closed;
         private int inputOperations;
 
-        public Studio(SettingsStore store, OpenAIClient api) : base("Main.xaml")
+        public Studio(SettingsStore store, OfflineEngine engine) : base("Main.xaml")
         {
             this.store = store;
-            this.api = api;
+            this.engine = engine;
             options = store.Load();
-            apiKey = store.Unlock(options);
             FitToScreen(Window);
             using (var stream = Resource("Repla.ico")) Window.Icon = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             source = C<TextBox>("SourceText");
@@ -57,13 +55,15 @@ namespace Repla
             sourceLanguage = C<ComboBox>("SourceChoice");
             targetLanguage = C<ComboBox>("TargetChoice");
             style = C<ComboBox>("StyleChoice");
-            sourceLanguage.ItemsSource = new[] { Language.Detect }.Concat(Language.Known);
-            targetLanguage.ItemsSource = new[] { Language.Pair }.Concat(Language.Known);
+            sourceLanguage.ItemsSource = new[] { Language.Detect }.Concat(OfflineEngine.Languages());
+            targetLanguage.ItemsSource = new[] { Language.Pair }.Concat(OfflineEngine.Languages());
             style.ItemsSource = TranslationStyle.Names;
             sourceLanguage.SelectedItem = Language.Get(options.SourceId);
             targetLanguage.SelectedItem = Language.Get(options.TargetId);
+            if (sourceLanguage.SelectedIndex < 0) sourceLanguage.SelectedIndex = 0;
+            if (targetLanguage.SelectedIndex < 0) targetLanguage.SelectedIndex = 0;
             style.SelectedIndex = options.Style;
-            words = new WordPicker(output, () => !closed && !prefsOpen && last != null && active == null && apiKey.Length > 0,
+            words = new WordPicker(output, () => !closed && !prefsOpen && last != null && active == null,
                 LoadWordChoices, ApplyWord);
             typing.Tick += async delegate
             {
@@ -104,7 +104,6 @@ namespace Repla
             C<Button>("ContextButton").Click += delegate { ToggleContext(); };
             C<Button>("SwapButton").Click += delegate { Swap(); };
             C<Button>("SettingsButton").Click += delegate { ShowPreferences(false); };
-            C<Button>("ConnectButton").Click += delegate { ShowPreferences(true); };
             Window.PreviewKeyDown += LocalKey;
             Window.SourceInitialized += StartDesktop;
             Window.Closing += Closing;
@@ -288,7 +287,6 @@ namespace Repla
             if (!sourceEdit || empty || shownFor == null || !value.StartsWith(shownFor, StringComparison.Ordinal)) ClearResult();
             else last = null;
             if (empty) { StopQueued(); Idle(); }
-            else if (apiKey.Length == 0) { StopQueued(); Status("Добавьте ключ OpenAI, и перевод начнётся автоматически."); }
             else
             {
                 // Show a known translation immediately. Still wait for the user to pause
@@ -310,7 +308,7 @@ namespace Repla
 
         private void QueueLive(bool immediately, bool sourceEdit = true)
         {
-            if (closed || prefsOpen || apiKey.Length == 0 || String.IsNullOrWhiteSpace(source.Text)) return;
+            if (closed || prefsOpen || String.IsNullOrWhiteSpace(source.Text)) return;
             latestEdit = clock.ElapsedMilliseconds;
             if (!liveQueued) firstEdit = latestEdit;
             bool fast = options.FastTranslation && sourceEdit;
@@ -352,7 +350,6 @@ namespace Repla
             Label("ContextLabel", String.IsNullOrWhiteSpace(context.Text) ? "Контекст переписки" : "Контекст добавлен");
             C<Button>("ClearButton").Visibility = Visible(source.Text.Length > 0);
             C<Button>("ClearContext").Visibility = Visible(context.Text.Length > 0);
-            C<FrameworkElement>("KeyBanner").Visibility = Visible(String.IsNullOrEmpty(apiKey));
             C<TextBlock>("WordHint").Visibility = Visible(last != null && !busy);
             C<Button>("CopyButton").IsEnabled = last != null && !busy;
             C<Button>("CopyButton").ToolTip = options.CopyShortcut == "" ? "Копировать перевод" : options.CopyShortcut;
@@ -360,7 +357,7 @@ namespace Repla
             C<Button>("AlternativeButton").IsEnabled = !busy;
             C<Button>("ApplyButton").Visibility = Visible(origin != null && last != null);
             C<Button>("ApplyButton").IsEnabled = !busy;
-            Label("ModelStatus", options.Model);
+            Label("ModelStatus", last == null ? "Локально   |   Argos" : last.Source.ToUpperInvariant() + " → " + last.Target.ToUpperInvariant() + "   |   Локально");
         }
 
         private void Status(string text, bool error = false, bool success = false)
@@ -368,8 +365,7 @@ namespace Repla
             Label("Status", text);
             C<TextBlock>("Status").ToolTip = null;
             var brush = Brush(error ? "#A34E2E" : success ? "#24806B" : "#54768B");
-            C<System.Windows.Shapes.Ellipse>("StatusDot").Fill = brush;
-            C<TextBlock>("Status").Foreground = error ? brush : Brush("#4D6474");
+            C<TextBlock>("Status").Foreground = error ? brush : Brush("#333333");
         }
 
         private void Idle()
@@ -413,9 +409,9 @@ namespace Repla
             string timing = "Первые слова за " + TimeLabel(first - started) + "  ·  Готово за " + TimeLabel(finished - started);
             if (copied) timing += "  ·  Скопировано";
             Status(timing, false, true);
-            C<TextBlock>("Status").ToolTip = "До отправки " + TimeLabel(sent - started) +
-                "\nОт отправки до первых слов " + TimeLabel(first - sent) +
-                "\nДо полного перевода после отправки " + TimeLabel(finished - sent);
+            C<TextBlock>("Status").ToolTip = "Пауза ввода " + TimeLabel(sent - started) +
+                "\nОбработка до первых слов " + TimeLabel(first - sent) +
+                "\nПолная обработка " + TimeLabel(finished - sent);
         }
 
         internal async Task Translate(bool another, bool inline, IntPtr captureWindow, uint? previousClipboard = null, bool live = false)
@@ -440,10 +436,6 @@ namespace Repla
                     if (!inline) Raise();
                     Refresh();
                 }
-                if (String.IsNullOrEmpty(apiKey))
-                {
-                    Raise(); Status("Введите ключ OpenAI в настройках. Перевод начнётся автоматически.", true); return;
-                }
                 string previous = another && last != null ? last.Text : null;
                 var input = CurrentInput(previous);
                 if (live) liveSource = input.Message;
@@ -451,7 +443,7 @@ namespace Repla
                 // Ctrl+Enter and whole-message alternatives always request a fresh answer.
                 var answer = !another && (live || captureWindow != IntPtr.Zero) ? recent.Get(input) : null;
                 bool cached = answer != null;
-                if (!cached) Status(another ? "Подбираю другую формулировку…" : "Жду ответ OpenAI…");
+                if (!cached) Status(another ? "Подбираю другую формулировку…" : "Перевожу локально…");
                 long first = -1;
                 Action<string> preview = null;
                 if (!inline) preview = delegate(string fragment)
@@ -472,7 +464,7 @@ namespace Repla
                     }));
                 };
                 long sent = clock.ElapsedMilliseconds;
-                if (!cached) answer = await api.Translate(input, apiKey, work.Token, preview);
+                if (!cached) answer = await engine.Translate(input, work.Token, preview);
                 streamFinished = true;
                 work.Token.ThrowIfCancellationRequested();
                 long finished = clock.ElapsedMilliseconds;
@@ -516,7 +508,7 @@ namespace Repla
                     if (last == null) ClearResult();
                     else if (output.Text != last.Text) output.Text = last.Text;
                     if (captureWindow != IntPtr.Zero || inline) Raise();
-                    Status(OpenAIClient.Explain(e), true);
+                    Status(OfflineEngine.Explain(e), true);
                 }
             }
             finally { End(work); }
@@ -525,7 +517,7 @@ namespace Repla
         private Task<string[]> LoadWordChoices(WordSpan span, CancellationToken token)
         {
             var input = new TranslationInput { Message = source.Text, Context = context.Text, Options = options.Copy() };
-            return api.Alternatives(input, last, span, apiKey, token);
+            return engine.Alternatives(input, last, span, token);
         }
 
         private async void ApplyWord(WordSpan span, string replacement)
@@ -540,7 +532,7 @@ namespace Repla
                 if (options.AutoCopy) await ClipboardBackup.Write(last.Text, work.Token);
                 if (!work.IsCancellationRequested) Status(options.AutoCopy ? "Слово заменено. Перевод скопирован." : "Слово заменено.", false, true);
             }
-            catch (Exception e) { if (!work.IsCancellationRequested) Status(OpenAIClient.Explain(e), true); }
+            catch (Exception e) { if (!work.IsCancellationRequested) Status(OfflineEngine.Explain(e), true); }
             finally { End(work); }
         }
 
@@ -555,7 +547,7 @@ namespace Repla
                 origin = null;
                 Status("Перевод передан в исходное поле.", false, true);
             }
-            catch (Exception e) { if (!work.IsCancellationRequested) { Raise(); Status(OpenAIClient.Explain(e), true); } }
+            catch (Exception e) { if (!work.IsCancellationRequested) { Raise(); Status(OfflineEngine.Explain(e), true); } }
             finally { PauseInput(-1); End(work); }
         }
 
@@ -563,7 +555,7 @@ namespace Repla
         {
             if (last == null || active != null) return;
             try { await ClipboardBackup.Write(last.Text, CancellationToken.None); Status("Перевод скопирован.", false, true); }
-            catch (Exception e) { Status(OpenAIClient.Explain(e), true); }
+            catch (Exception e) { Status(OfflineEngine.Explain(e), true); }
         }
 
         private void ShowPreferences(bool focusKey)
@@ -574,7 +566,7 @@ namespace Repla
             prefsOpen = true;
             if (keys != null) keys.SuspendBindings();
             PauseInput(0);
-            try { new Preferences(Window, options, apiKey, api, CommitPreferences).Show(focusKey); }
+            try { new Preferences(Window, options, CommitPreferences).Show(); }
             finally
             {
                 prefsOpen = false;
@@ -586,14 +578,13 @@ namespace Repla
             }
         }
 
-        private string CommitPreferences(Settings candidate, string key)
+        private string CommitPreferences(Settings candidate)
         {
             bool newChords = candidate.OpenShortcut != options.OpenShortcut || candidate.ReplaceShortcut != options.ReplaceShortcut;
             string issue = keys == null ? "" : keys.Apply(candidate, newChords);
             if (issue != "" && newChords) return issue;
             try
             {
-                candidate.KeyCipher = key == apiKey && key.Length > 0 ? options.KeyCipher : SettingsStore.Protect(key);
                 store.Save(candidate);
             }
             catch (Exception)
@@ -601,10 +592,9 @@ namespace Repla
                 if (keys != null) keys.SuspendBindings();
                 return "Windows не смогла сохранить настройки. Проверьте доступ к локальному профилю.";
             }
-            bool newTranslation = key != apiKey || options.NoDashes != candidate.NoDashes || options.Model != candidate.Model ||
+            bool newTranslation = options.NoDashes != candidate.NoDashes || options.Model != candidate.Model ||
                 options.CustomRules != candidate.CustomRules || options.FastTranslation != candidate.FastTranslation;
             options = candidate;
-            apiKey = key;
             if (newTranslation) { recent.Clear(); ClearResult(); }
             Refresh(); Status("Настройки сохранены.", false, true);
             return "";
